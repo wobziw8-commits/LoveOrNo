@@ -14,56 +14,51 @@ const SECRET_CODE = "BEKAAMAN4024";
 let clickCount = 0;
 let clickTimer = null;
 
-if (secretLogo) {
-    secretLogo.addEventListener('click', () => {
-        clickCount++;
-        if (clickCount === 1) {
-            clickTimer = setTimeout(() => { clickCount = 0; }, 600);
-        } else if (clickCount >= 2) {
-            clearTimeout(clickTimer);
-            clickCount = 0;
-            adminModal.classList.remove('hidden');
-            authSection.classList.remove('hidden');
-            logsSection.classList.add('hidden');
-            secretCodeInput.value = '';
-            errorMsg.classList.add('hidden');
-            secretCodeInput.focus();
-        }
-    });
-}
+secretLogo.addEventListener('click', () => {
+    clickCount++;
+    if (clickCount === 1) {
+        clickTimer = setTimeout(() => { clickCount = 0; }, 600);
+    } else if (clickCount >= 2) {
+        clearTimeout(clickTimer);
+        clickCount = 0;
+        adminModal.classList.remove('hidden');
+        authSection.classList.remove('hidden');
+        logsSection.classList.add('hidden');
+        secretCodeInput.value = '';
+        errorMsg.classList.add('hidden');
+        secretCodeInput.focus();
+    }
+});
 
-if (closeModal) closeModal.addEventListener('click', () => adminModal.classList.add('hidden'));
+closeModal.addEventListener('click', () => adminModal.classList.add('hidden'));
 
 function verifySecretCode() {
-    const entered = secretCodeInput.value.replace(/\s+/g, '').toUpperCase();
-    if (entered === SECRET_CODE) {
+    if (secretCodeInput.value.replace(/\s+/g, '').toUpperCase() === SECRET_CODE) {
         authSection.classList.add('hidden');
         logsSection.classList.remove('hidden');
-        loadLogsFromFirebase();
+        loadLogsFromDatabase();
     } else {
         errorMsg.classList.remove('hidden');
     }
 }
 
-if (checkCodeBtn) checkCodeBtn.addEventListener('click', verifySecretCode);
-if (secretCodeInput) secretCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifySecretCode(); });
-if (refreshLogsBtn) refreshLogsBtn.addEventListener('click', loadLogsFromFirebase);
+checkCodeBtn.addEventListener('click', verifySecretCode);
+secretCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifySecretCode(); });
+refreshLogsBtn.addEventListener('click', loadLogsFromDatabase);
 
-if (calculateBtn) {
-    calculateBtn.addEventListener('click', () => {
-        const name1 = document.getElementById('name1').value.trim();
-        const name2 = document.getElementById('name2').value.trim();
-        const text = document.getElementById('aboutText').value.trim();
-        if (!name1 || !name2) { alert('Пожалуйста, введите оба имени!'); return; }
+calculateBtn.addEventListener('click', () => {
+    const name1 = document.getElementById('name1').value.trim();
+    const name2 = document.getElementById('name2').value.trim();
+    const text = document.getElementById('aboutText').value.trim();
+    if (!name1 || !name2) { alert('Пожалуйста, введите оба имени!'); return; }
 
-        const nameAnalysis = analyzeNames(name1, name2);
-        const textAnalysis = analyzeText(text);
-        let totalScore = Math.max(3, Math.min(100, Math.round(nameAnalysis.score + textAnalysis.score)));
+    const nameAnalysis = analyzeNames(name1, name2);
+    const textAnalysis = analyzeText(text);
+    let totalScore = Math.max(3, Math.min(100, Math.round(nameAnalysis.score + textAnalysis.score)));
 
-        displayResult(totalScore, nameAnalysis, textAnalysis);
-        saveToFirebase(name1, name2, text, totalScore);
-    });
-}
+    displayResult(totalScore, nameAnalysis, textAnalysis);
+    saveToDatabase(name1, name2, text, totalScore);
+});
 function analyzeNames(n1, n2) {
     const clean1 = n1.toLowerCase().replace(/[^а-яёa-z]/g, '');
     const clean2 = n2.toLowerCase().replace(/[^а-яёa-z]/g, '');
@@ -81,17 +76,12 @@ function analyzeText(rawText) {
     const lower = rawText.toLowerCase();
     const posWords = ['люб', 'счаст', 'красив', 'добр', 'нежн', 'улыб', 'тепл', 'скуча', 'вмест', 'нрав', 'лучш', 'мил', 'забот', 'верн', 'мечт', 'рад', 'обож', 'влюб', 'целу', 'обним', 'родн', 'душа', 'идеал', 'судьб', 'сердц', 'классн', 'крут', 'хорош', 'симпат', 'думаю', 'нравит', '❤️', '💖', '🥰', '😍', '😘'];
     const negWords = ['зл', 'бес', 'игнор', 'плох', 'ссор', 'груст', 'обман', 'холод', 'скучн', 'ненав', 'ревн', 'обид', 'сложн', 'боль', 'устал', 'расста', 'брос', 'измен', 'преда', 'врет', 'лжет', 'ужас', 'противн', 'раздраж', 'друз', 'френдзон', 'не пиш', 'пропал', 'равнодуш', 'нет чувств', '💔', '😢', '😭', '😡', '😒'];
-
     const pos = posWords.filter(r => lower.includes(r));
     const neg = negWords.filter(r => lower.includes(r));
-
     let score = 35 + (pos.length * 12) - (neg.length * 14);
-    if (pos.length === 0 && neg.length === 0) {
-        score += (rawText.length % 21) - 10; // уникальный эмоциональный отклик даже на нейтральный текст
-    }
+    if (pos.length === 0 && neg.length === 0) score += (rawText.length % 21) - 10;
     if ((rawText.match(/!/g) || []).length > 0 && neg.length === 0) score += 6;
     if ((rawText.match(/\?/g) || []).length > 0) score -= 5;
-
     return { score: Math.max(0, Math.min(70, score)), positiveFound: pos, negativeFound: neg, empty: false };
 }
 
@@ -104,7 +94,6 @@ function displayResult(score, nameData, textData) {
     else { title.textContent = 'Скорее не любит... 🥀'; icon.textContent = '🍂'; }
     setTimeout(() => { document.getElementById('progressFill').style.width = score + '%'; }, 50);
     document.getElementById('percentageText').textContent = 'Совместимость: ' + score + '%';
-
     let exp = [nameData.commonLetters.length > 0 ? 'Общие буквы: «' + nameData.commonLetters.join(', ').toUpperCase() + '»' : 'Нет общих букв в именах'];
     if (nameData.firstLetterMatch) exp.push('одинаковая первая буква');
     if (textData.empty) exp.push('описание не добавлено');
@@ -114,67 +103,40 @@ function displayResult(score, nameData, textData) {
     document.getElementById('detailsText').textContent = exp.join(' • ') + '.';
 }
 
-const PROJECT_ID = "loveorno-95491";
-const API_KEY = "AIzaSyDRBeuP6GwQABnqexdZL6vWmt4EEGex3as";
-const FIRESTORE_URL = "https://googleapis.com" + PROJECT_ID + "/databases/(default)/documents/love_checks?key=" + API_KEY;
+const BIN_ID = "6b1430c09ae09061bb99cd75";
+const MASTER_KEY = "$2a$10$XHIe14lK83jV1Qc/ndKIMO6Ki8w0QuHY2ZgomoULqBcyO/65mBJP6";
+const BIN_URL = ["https:", "", "api.jsonbin.io", "v3", "b", BIN_ID].join("/");
 
-function saveToFirebase(name1, name2, text, score) {
-    const bodyData = {
-        fields: {
-            name1: { stringValue: String(name1) },
-            name2: { stringValue: String(name2) },
-            text: { stringValue: String(text || "") },
-            score: { integerValue: String(score) },
-            createdAt: { timestampValue: new Date().toISOString() }
-        }
-    };
-
-    fetch(FIRESTORE_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyData)
-    }).catch(e => console.error("Ошибка сохранения:", e));
+async function saveToDatabase(name1, name2, text, score) {
+    try {
+        const res = await fetch(BIN_URL + "/latest", { headers: { "X-Master-Key": MASTER_KEY } });
+        const data = await res.json();
+        const list = Array.isArray(data.record) ? data.record : [];
+        list.unshift({ name1: String(name1), name2: String(name2), text: String(text || ""), score: Number(score), createdAt: new Date().toISOString() });
+        await fetch(BIN_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "X-Master-Key": MASTER_KEY },
+            body: JSON.stringify(list)
+        });
+    } catch (e) { console.error("Ошибка сохранения:", e); }
 }
 
-function loadLogsFromFirebase() {
+function loadLogsFromDatabase() {
     logsList.innerHTML = '<p>Загрузка записей...</p>';
-
-    fetch(FIRESTORE_URL)
+    fetch(BIN_URL + "/latest", { headers: { "X-Master-Key": MASTER_KEY } })
         .then(res => res.json())
         .then(data => {
-            if (data.error) {
-                logsList.innerHTML = '<p style="color:red;">Ошибка Firebase: ' + data.error.message + '</p>';
-                return;
-            }
-            if (!data.documents || data.documents.length === 0) {
-                logsList.innerHTML = '<p>Пока записей нет. Сделайте первую проверку на сайте!</p>';
-                return;
-            }
-
-            // Сортируем от новых к старым
-            const docs = data.documents.sort((a, b) => {
-                const t1 = a.fields.createdAt ? a.fields.createdAt.timestampValue : "";
-                const t2 = b.fields.createdAt ? b.fields.createdAt.timestampValue : "";
-                return t2.localeCompare(t1);
-            });
-
+            if (data.message) { logsList.innerHTML = '<p style="color:red;">Ошибка: ' + data.message + '</p>'; return; }
+            const list = Array.isArray(data.record) ? data.record : [];
+            if (list.length === 0) { logsList.innerHTML = '<p>Пока записей нет.</p>'; return; }
             logsList.innerHTML = '';
-            docs.forEach(doc => {
-                const f = doc.fields || {};
-                const n1 = f.name1 ? f.name1.stringValue : '';
-                const n2 = f.name2 ? f.name2.stringValue : '';
-                const txt = f.text && f.text.stringValue ? f.text.stringValue : 'Без текста';
-                const sc = f.score ? f.score.integerValue : 0;
-                const rawDate = f.createdAt ? f.createdAt.timestampValue : null;
-                const dateStr = rawDate ? new Date(rawDate).toLocaleString('ru-RU') : 'Недавно';
-
+            list.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'log-card';
-                card.innerHTML = '<div class="log-names"><span>' + n1 + ' + ' + n2 + '</span><span class="log-score">' + sc + '%</span></div><div class="log-text">«' + txt + '»</div><div class="log-date">' + dateStr + '</div>';
+                const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('ru-RU') : 'Стартовая запись';
+                card.innerHTML = '<div class="log-names"><span>' + (item.name1 || '') + ' + ' + (item.name2 || '') + '</span><span class="log-score">' + (item.score || 0) + '%</span></div><div class="log-text">«' + (item.text ? item.text : 'Без текста') + '»</div><div class="log-date">' + dateStr + '</div>';
                 logsList.appendChild(card);
             });
         })
-        .catch(err => {
-            logsList.innerHTML = '<p style="color:red;">Ошибка сети: ' + err.message + '</p>';
-        });
+        .catch(err => { logsList.innerHTML = '<p style="color:red;">Ошибка сети: ' + err.message + '</p>'; });
 }
