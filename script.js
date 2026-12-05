@@ -1,11 +1,8 @@
-// Импорт функций Firebase через CDN (не требует установки npm)
 import { initializeApp } from "https://gstatic.com";
 import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://gstatic.com";
 
-// =========================================================================
-// ВСТАВЬТЕ СЮДА ВАШИ ДАННЫЕ ИЗ КОНСОЛИ FIREBASE:
 const firebaseConfig = {
-    apiKey: "AIzaSyDRbEuP6GWQA8nqexdZL6vWmt4EEGex3as",
+    apiKey: "AIzaSyDRBeuP6GwQABnqexdZL6vWmt4EEGex3as",
     authDomain: "https://firebaseapp.com",
     databaseURL: "https://firebaseio.com",
     projectId: "loveorno-95491",
@@ -14,18 +11,16 @@ const firebaseConfig = {
     appId: "1:781467337126:web:a13c18a000ee35155c8f67",
     measurementId: "G-1Z0ZQBYLYR"
 };
-// =========================================================================
 
-// Инициализация Firebase
 let db = null;
 try {
     const app = initializeApp(firebaseConfig);
     db = getFirestore(app);
 } catch (e) {
-    console.warn("Firebase еще не настроен. Вставьте свои ключи в script.js");
+    console.error("Ошибка инициализации Firebase:", e);
 }
 
-// --- ЛОГИКА СЕКРЕТНОГО МЕНЮ (2 нажатия на логотип) ---
+// Элементы интерфейса
 const secretLogo = document.getElementById('secretLogo');
 const adminModal = document.getElementById('adminModal');
 const closeModal = document.getElementById('closeModal');
@@ -36,25 +31,43 @@ const checkCodeBtn = document.getElementById('checkCodeBtn');
 const errorMsg = document.getElementById('errorMsg');
 const logsList = document.getElementById('logsList');
 const refreshLogsBtn = document.getElementById('refreshLogsBtn');
+const calculateBtn = document.getElementById('calculateBtn');
 
 const SECRET_CODE = "BEKAAMAN4024";
 
-// Открытие меню при двойном клике на логотип LoveOrNo
-secretLogo.addEventListener('dblclick', () => {
-    adminModal.classList.remove('hidden');
-    authSection.classList.remove('hidden');
-    logsSection.classList.add('hidden');
-    secretCodeInput.value = '';
-    errorMsg.classList.add('hidden');
-});
+// 1. Открытие секретного меню при 2 нажатиях на логотип LoveOrNo
+let clickCount = 0;
+let clickTimer = null;
 
-// Закрытие окна
-closeModal.addEventListener('click', () => {
-    adminModal.classList.add('hidden');
-});
+if (secretLogo) {
+    secretLogo.addEventListener('click', () => {
+        clickCount++;
+        if (clickCount === 1) {
+            clickTimer = setTimeout(() => {
+                clickCount = 0;
+            }, 600);
+        } else if (clickCount >= 2) {
+            clearTimeout(clickTimer);
+            clickCount = 0;
+            adminModal.classList.remove('hidden');
+            authSection.classList.remove('hidden');
+            logsSection.classList.add('hidden');
+            secretCodeInput.value = '';
+            errorMsg.classList.add('hidden');
+            secretCodeInput.focus();
+        }
+    });
+}
 
-// Проверка секретного кода
-checkCodeBtn.addEventListener('click', () => {
+// Закрытие модального окна
+if (closeModal) {
+    closeModal.addEventListener('click', () => {
+        adminModal.classList.add('hidden');
+    });
+}
+
+// Проверка кода (по кнопке и по клавише Enter)
+function verifySecretCode() {
     if (secretCodeInput.value.trim() === SECRET_CODE) {
         authSection.classList.add('hidden');
         logsSection.classList.remove('hidden');
@@ -62,15 +75,28 @@ checkCodeBtn.addEventListener('click', () => {
     } else {
         errorMsg.classList.remove('hidden');
     }
-});
+}
 
-// Обновление списка по кнопке
-refreshLogsBtn.addEventListener('click', loadLogsFromFirebase);
+if (checkCodeBtn) {
+    checkCodeBtn.addEventListener('click', verifySecretCode);
+}
 
-// Функция загрузки всех записей из Firebase
+if (secretCodeInput) {
+    secretCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            verifySecretCode();
+        }
+    });
+}
+
+if (refreshLogsBtn) {
+    refreshLogsBtn.addEventListener('click', loadLogsFromFirebase);
+}
+
+// Загрузка записей из Firebase
 async function loadLogsFromFirebase() {
-    if (!db || firebaseConfig.apiKey === "ВАШ_API_KEY") {
-        logsList.innerHTML = '<p style="color:red;">Ошибка: Вы еще не вставили ключи Firebase в файл script.js!</p>';
+    if (!db) {
+        logsList.innerHTML = '<p style="color:#d63031;">База Firebase не подключена.</p>';
         return;
     }
 
@@ -94,8 +120,8 @@ async function loadLogsFromFirebase() {
             card.className = 'log-card';
             card.innerHTML = `
                 <div class="log-names">
-                    <span>${escapeHTML(data.name1)} + ${escapeHTML(data.name2)}</span>
-                    <span class="log-score">${data.score}%</span>
+                    <span>${escapeHTML(data.name1 || '')} + ${escapeHTML(data.name2 || '')}</span>
+                    <span class="log-score">${data.score || 0}%</span>
                 </div>
                 <div class="log-text">«${data.text ? escapeHTML(data.text) : 'Без текста'}»</div>
                 <div class="log-date">${dateStr}</div>
@@ -103,52 +129,52 @@ async function loadLogsFromFirebase() {
             logsList.appendChild(card);
         });
     } catch (error) {
-        console.error("Ошибка загрузки:", error);
-        logsList.innerHTML = '<p style="color:red;">Не удалось загрузить данные. Проверьте правила доступа в Firestore.</p>';
+        console.error("Ошибка загрузки из Firestore:", error);
+        logsList.innerHTML = `<p style="color:#d63031;">Ошибка доступа к базе: ${error.message}</p>`;
     }
 }
 
-// Защита от XSS-инъекций при выводе чужого текста
 function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, tag => ({
+    return String(str).replace(/[&<>'"]/g, tag => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
     }[tag]));
 }
 
-// --- ОСНОВНАЯ ЛОГИКА ГАДАНИЯ ---
-document.getElementById('calculateBtn').addEventListener('click', async () => {
-    const name1 = document.getElementById('name1').value.trim();
-    const name2 = document.getElementById('name2').value.trim();
-    const text = document.getElementById('aboutText').value.trim();
+// 2. Основная кнопка расчета результата
+if (calculateBtn) {
+    calculateBtn.addEventListener('click', async () => {
+        const name1 = document.getElementById('name1').value.trim();
+        const name2 = document.getElementById('name2').value.trim();
+        const text = document.getElementById('aboutText').value.trim();
 
-    if (!name1 || !name2) {
-        alert('Пожалуйста, введите оба имени!');
-        return;
-    }
-
-    const nameAnalysis = analyzeNames(name1, name2);
-    const textAnalysis = analyzeText(text);
-
-    let totalScore = Math.round(nameAnalysis.score + textAnalysis.score);
-    totalScore = Math.max(5, Math.min(100, totalScore));
-
-    displayResult(totalScore, nameAnalysis, textAnalysis);
-
-    // Сохраняем результат в Firebase в фоновом режиме
-    if (db && firebaseConfig.apiKey !== "ВАШ_API_KEY") {
-        try {
-            await addDoc(collection(db, "love_checks"), {
-                name1: name1,
-                name2: name2,
-                text: text,
-                score: totalScore,
-                createdAt: serverTimestamp()
-            });
-        } catch (e) {
-            console.error("Ошибка сохранения в базу:", e);
+        if (!name1 || !name2) {
+            alert('Пожалуйста, введите оба имени!');
+            return;
         }
-    }
-});
+
+        const nameAnalysis = analyzeNames(name1, name2);
+        const textAnalysis = analyzeText(text);
+
+        let totalScore = Math.round(nameAnalysis.score + textAnalysis.score);
+        totalScore = Math.max(5, Math.min(100, totalScore));
+
+        displayResult(totalScore, nameAnalysis, textAnalysis);
+
+        if (db) {
+            try {
+                await addDoc(collection(db, "love_checks"), {
+                    name1: name1,
+                    name2: name2,
+                    text: text,
+                    score: totalScore,
+                    createdAt: serverTimestamp()
+                });
+            } catch (e) {
+                console.error("Ошибка сохранения в Firebase:", e);
+            }
+        }
+    });
+}
 
 function analyzeNames(n1, n2) {
     const clean1 = n1.toLowerCase().replace(/[^а-яёa-z]/g, '');
