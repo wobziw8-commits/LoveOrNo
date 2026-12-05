@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoveOrNo — Узнай правду</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Подключение красивого шрифта для логотипа -->
+    <link href="https://googleapis.com" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Кликабельный логотип -->
+        <header class="logo-header">
+            <div id="secretLogo" class="logo" title="LoveOrNo">
+                Love<span class="logo-accent">Or</span>No <span class="logo-heart">💘</span>
+            </div>
+            <p class="subtitle">Узнайте, что скрывают имена и ваши слова</p>
+        </header>
+
+        <div class="input-group">
+            <input type="text" id="name1" placeholder="Твоё имя" autocomplete="off">
+            <span class="heart-divider">❤️</span>
+            <input type="text" id="name2" placeholder="Имя человека" autocomplete="off">
+        </div>
+
+        <div class="text-group">
+            <textarea id="aboutText" rows="4" placeholder="Напишите пару слов об этом человеке или ваших чувствах..."></textarea>
+        </div>
+
+        <button id="calculateBtn">Узнать результат</button>
+
+        <div id="resultBox" class="result-box hidden">
+            <div class="flower-icon" id="flowerIcon">🌼</div>
+            <h2 id="verdictTitle">Результат</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <p class="percentage" id="percentageText">0%</p>
+            <p class="details" id="detailsText"></p>
+        </div>
+    </div>
+
+    <!-- Секретное модальное окно (Админ-панель) -->
+    <div id="adminModal" class="modal hidden">
+        <div class="modal-content">
+            <span id="closeModal" class="close-btn">&times;</span>
+            
+            <!-- Экран ввода кода -->
+            <div id="authSection">
+                <h3>🔒 Закрытый доступ</h3>
+                <p class="modal-desc">Введите секретный код для просмотра истории</p>
+                <input type="password" id="secretCodeInput" placeholder="Введите код...">
+                <button id="checkCodeBtn">Войти</button>
+                <p id="errorMsg" class="error-text hidden">Неверный код!</p>
+            </div>
+
+            <!-- Экран с записями пользователей -->
+            <div id="logsSection" class="hidden">
+                <div class="logs-header">
+                    <h3>📋 История проверок</h3>
+                    <button id="refreshLogsBtn" class="small-btn">Обновить</button>
+                </div>
+                <div id="logsList" class="logs-list">
+                    <p>Загрузка данных...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Подключаем логику как модуль для работы с Firebase -->
+    <script type="module" src="script.js"></script>
+</body>
+</html>
