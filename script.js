@@ -10,7 +10,7 @@ const logsList = document.getElementById('logsList');
 const refreshLogsBtn = document.getElementById('refreshLogsBtn');
 const calculateBtn = document.getElementById('calculateBtn');
 
-const SECRET_CODE = "BEKAAMAN4024";
+const SECRET_CODE = "BEKAAMAN4025";
 let clickCount = 0;
 let clickTimer = null;
 
