@@ -107,6 +107,10 @@ const BIN_ID = "6b1430c09ae09061bb99cd75";
 const MASTER_KEY = "$2a$10$XHIe14lK83jV1Qc/ndKIMO6Ki8w0QuHY2ZgomoULqBcyO/65mBJP6";
 const BIN_URL = ["https:", "", "api.jsonbin.io", "v3", "b", BIN_ID].join("/");
 
+let isSelectMode = false;
+let selectedIndices = new Set();
+let currentLogsList = [];
+
 async function saveToDatabase(name1, name2, text, score) {
     try {
         const res = await fetch(BIN_URL + "/latest", { headers: { "X-Master-Key": MASTER_KEY } });
@@ -121,22 +125,106 @@ async function saveToDatabase(name1, name2, text, score) {
     } catch (e) { console.error("Ошибка сохранения:", e); }
 }
 
+async function deleteSelectedRecords() {
+    if (selectedIndices.size === 0) {
+        alert("Выберите хотя бы один запрос, нажав на кругляшок!");
+        return;
+    }
+
+    logsList.innerHTML = '<p>Удаление выбранных записей...</p>';
+    try {
+        const res = await fetch(BIN_URL + "/latest", { headers: { "X-Master-Key": MASTER_KEY } });
+        const data = await res.json();
+        let list = Array.isArray(data.record) ? data.record : [];
+
+        // Оставляем только те записи, индексы которых НЕ были отмечены
+        list = list.filter((_, idx) => !selectedIndices.has(idx));
+
+        if (list.length === 0) {
+            list = [{ name1: "LoveOrNo", name2: "System", text: "История очищена", score: 100 }];
+        }
+
+        await fetch(BIN_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "X-Master-Key": MASTER_KEY },
+            body: JSON.stringify(list)
+        });
+
+        isSelectMode = false;
+        selectedIndices.clear();
+        loadLogsFromDatabase();
+    } catch (e) {
+        logsList.innerHTML = '<p style="color:red;">Ошибка при удалении: ' + e.message + '</p>';
+    }
+}
+
+function renderLogsUI() {
+    logsList.innerHTML = '';
+
+    // 1. Верхняя кнопка "Удалить" (становится зеленой при нажатии)
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'select-mode-btn' + (isSelectMode ? ' active' : '');
+    toggleBtn.textContent = isSelectMode ? 'Выбор активен (нажмите для отмены)' : 'Удалить';
+    toggleBtn.addEventListener('click', () => {
+        isSelectMode = !isSelectMode;
+        selectedIndices.clear();
+        renderLogsUI();
+    });
+    logsList.appendChild(toggleBtn);
+
+    // 2. Список карточек запросов
+    currentLogsList.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'log-card' + (isSelectMode ? ' selectable' : '');
+
+        if (isSelectMode) {
+            const circle = document.createElement('div');
+            circle.className = 'select-circle' + (selectedIndices.has(index) ? ' checked' : '');
+            card.appendChild(circle);
+
+            card.addEventListener('click', () => {
+                if (selectedIndices.has(index)) {
+                    selectedIndices.delete(index);
+                } else {
+                    selectedIndices.add(index);
+                }
+                renderLogsUI();
+            });
+        }
+
+        const bodyDiv = document.createElement('div');
+        bodyDiv.className = 'log-card-body';
+        const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('ru-RU') : 'Системная запись';
+        bodyDiv.innerHTML = '<div class="log-names"><span>' + (item.name1 || '') + ' + ' + (item.name2 || '') + '</span><span class="log-score">' + (item.score || 0) + '%</span></div><div class="log-text">«' + (item.text ? item.text : 'Без текста') + '»</div><div class="log-date">' + dateStr + '</div>';
+
+        card.appendChild(bodyDiv);
+        logsList.appendChild(card);
+    });
+
+    // 3. Нижняя кнопка удаления (появляется только в режиме выбора)
+    if (isSelectMode) {
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'confirm-delete-btn';
+        confirmBtn.textContent = 'Удалить (' + selectedIndices.size + ')';
+        confirmBtn.addEventListener('click', deleteSelectedRecords);
+        logsList.appendChild(confirmBtn);
+    }
+}
+
 function loadLogsFromDatabase() {
+    isSelectMode = false;
+    selectedIndices.clear();
     logsList.innerHTML = '<p>Загрузка записей...</p>';
+
     fetch(BIN_URL + "/latest", { headers: { "X-Master-Key": MASTER_KEY } })
         .then(res => res.json())
         .then(data => {
             if (data.message) { logsList.innerHTML = '<p style="color:red;">Ошибка: ' + data.message + '</p>'; return; }
-            const list = Array.isArray(data.record) ? data.record : [];
-            if (list.length === 0) { logsList.innerHTML = '<p>Пока записей нет.</p>'; return; }
-            logsList.innerHTML = '';
-            list.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'log-card';
-                const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('ru-RU') : 'Стартовая запись';
-                card.innerHTML = '<div class="log-names"><span>' + (item.name1 || '') + ' + ' + (item.name2 || '') + '</span><span class="log-score">' + (item.score || 0) + '%</span></div><div class="log-text">«' + (item.text ? item.text : 'Без текста') + '»</div><div class="log-date">' + dateStr + '</div>';
-                logsList.appendChild(card);
-            });
+            currentLogsList = Array.isArray(data.record) ? data.record : [];
+            if (currentLogsList.length === 0) { logsList.innerHTML = '<p>Пока записей нет.</p>'; return; }
+            renderLogsUI();
         })
         .catch(err => { logsList.innerHTML = '<p style="color:red;">Ошибка сети: ' + err.message + '</p>'; });
 }

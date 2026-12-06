@@ -272,3 +272,65 @@ button:active {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+.select-mode-btn {
+    width: 100%;
+    padding: 8px;
+    font-size: 13px;
+    background: #636e72;
+    margin-bottom: 12px;
+    border-radius: 10px;
+}
+
+.select-mode-btn.active {
+    background: #00b894; /* Зеленый цвет при активации */
+}
+
+.log-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: default;
+}
+
+.log-card.selectable {
+    cursor: pointer;
+}
+
+.log-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.select-circle {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #b2bec3;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.2s;
+}
+
+.select-circle.checked {
+    background: #00b894;
+    border-color: #00b894;
+}
+
+.select-circle.checked::after {
+    content: '✓';
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.confirm-delete-btn {
+    width: 100%;
+    padding: 12px;
+    background: #d63031;
+    margin-top: 12px;
+    font-size: 14px;
+    border-radius: 12px;
+}
