@@ -2,7 +2,7 @@
 // ПОДКЛЮЧЕНИЕ К SUPABASE
 // ==========================================
 const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co/rest/v1/';
-const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzdFPBZCQPCF_Adf3Bw_EUsuOnhy';
+const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
 // ==========================================
 
 const HEADERS = {
