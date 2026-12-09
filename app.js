@@ -12,6 +12,20 @@ const HEADERS = {
   'Prefer': 'return=representation'
 };
 
+// Умный fetch с автоповтором (спасает при слабом 4G в подвале Берекет Гранда)
+async function safeFetch(url, options = {}, retries = 3) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const response = await fetch(url, options);
+      return response;
+    } catch (err) {
+      if (i === retries - 1) throw err;
+      await new Promise(res => setTimeout(res, 800)); // ждём 0.8 сек и повторяем
+    }
+  }
+}
+
+
 let currentSeller = null;
 let allProducts = [];
 
