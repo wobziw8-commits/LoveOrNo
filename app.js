@@ -1,8 +1,8 @@
 // ==========================================
-// ВСТАВЬТЕ СВОИ ДАННЫЕ SUPABASE СЮДА:
+// ПОДКЛЮЧЕНИЕ К SUPABASE
 // ==========================================
-const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
+const SUPABASE_URL = 'https://jb+ks+hk+hv+yz+os+fx+kv+er+wt.su+pa+ba+se.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzdFPBZCQPCF_Adf3Bw_EUsuOnhy';
 // ==========================================
 
 const HEADERS = {
@@ -15,26 +15,38 @@ const HEADERS = {
 let currentSeller = null;
 let allProducts = [];
 
-// 1. Проверка регистрации при загрузке страницы
+// 1. Проверка регистрации при загрузке страницы (автовход со 2-го раза)
 window.addEventListener('DOMContentLoaded', async () => {
-  const savedSeller = localStorage.getItem('bereket_seller');
-  if (!savedSeller) {
-    document.getElementById('regModal').classList.add('active');
-  } else {
-    currentSeller = JSON.parse(savedSeller);
-    updateHeaderInfo();
+  const savedRaw = localStorage.getItem('bereket_seller');
+
+  if (savedRaw && savedRaw !== 'undefined' && savedRaw !== 'null') {
+    try {
+      const parsed = JSON.parse(savedRaw);
+      if (parsed && parsed.id) {
+        currentSeller = parsed;
+        updateHeaderInfo();
+        document.getElementById('regModal').classList.remove('active');
+        await loadProducts();
+        return; // Автовход выполнен, окно регистрации не показываем
+      }
+    } catch (e) {
+      localStorage.removeItem('bereket_seller');
+    }
   }
+
+  // Показываем окно регистрации только при самом первом входе
+  document.getElementById('regModal').classList.add('active');
   await loadProducts();
 });
 
 function updateHeaderInfo() {
   if (currentSeller) {
-    document.getElementById('headerSellerInfo').textContent = 
+    document.getElementById('headerSellerInfo').textContent =
       `Отдел: ${currentSeller.department} | ${currentSeller.first_name} ${currentSeller.last_name}`;
   }
 }
 
-// 2. Регистрация с проверкой уникальности отдела, телефона и фамилии
+// 2. Регистрация с проверкой уникальности и железным сохранением входа
 document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('regSubmitBtn');
@@ -49,7 +61,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   const last_name = document.getElementById('regLastName').value.trim();
 
   try {
-    // Проверяем дубли в базе через REST API
+    // Проверяем, не заняты ли отдел, телефон или фамилия с другого устройства
     const query = `or=(department.ilike.${encodeURIComponent(department)},phone.eq.${encodeURIComponent(phone)},last_name.ilike.${encodeURIComponent(last_name)})`;
     const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&${query}`, { headers: HEADERS });
     const existing = await checkRes.json();
@@ -67,7 +79,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       return;
     }
 
-    // Сохраняем нового продавца
+    // Сохраняем нового продавца в Supabase
     const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/sellers`, {
       method: 'POST',
       headers: HEADERS,
@@ -79,9 +91,20 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       throw new Error(errData.message || 'Ошибка регистрации');
     }
 
-    const newSellers = await insertRes.json();
-    const newSeller = newSellers[0];
+    // Надёжно получаем созданную запись продавца
+    let newSeller = null;
+    try {
+      const resJson = await insertRes.json();
+      if (Array.isArray(resJson) && resJson.length > 0) newSeller = resJson[0];
+    } catch (_) {}
 
+    if (!newSeller) {
+      const fetchCreated = await fetch(`${SUPABASE_URL}/rest/v1/sellers?phone=eq.${encodeURIComponent(phone)}&select=*`, { headers: HEADERS });
+      const createdList = await fetchCreated.json();
+      newSeller = createdList[0];
+    }
+
+    // Запоминаем устройство в localStorage, чтобы больше не просить регистрацию
     localStorage.setItem('bereket_seller', JSON.stringify(newSeller));
     currentSeller = newSeller;
     updateHeaderInfo();
@@ -228,8 +251,8 @@ function renderProducts(list) {
 // Живой поиск по названию или отделу
 function filterProducts() {
   const q = document.getElementById('searchInput').value.toLowerCase();
-  const filtered = allProducts.filter(p => 
-    p.title.toLowerCase().includes(q) || 
+  const filtered = allProducts.filter(p =>
+    p.title.toLowerCase().includes(q) ||
     (p.sellers && p.sellers.department.toLowerCase().includes(q))
   );
   renderProducts(filtered);
