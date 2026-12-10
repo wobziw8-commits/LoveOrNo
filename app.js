@@ -1,5 +1,5 @@
 // ==========================================
-// ПОДКЛЮЧЕНИЕ К SUPABASE
+// ПОДКЛЮЧЕНИЕ К SUPABASE (БЕЗ /rest/v1/ В КОНЦЕ!)
 // ==========================================
 const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
@@ -12,24 +12,23 @@ const HEADERS = {
   'Prefer': 'return=representation'
 };
 
-// Умный fetch с автоповтором (спасает при слабом 4G в подвале Берекет Гранда)
+let currentSeller = null;
+let allProducts = [];
+let showingMyOnly = false;
+
+// Умный fetch с автоповтором при слабой связи в подвале
 async function safeFetch(url, options = {}, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
-      const response = await fetch(url, options);
-      return response;
+      return await fetch(url, options);
     } catch (err) {
       if (i === retries - 1) throw err;
-      await new Promise(res => setTimeout(res, 800)); // ждём 0.8 сек и повторяем
+      await new Promise(res => setTimeout(res, 700));
     }
   }
 }
 
-
-let currentSeller = null;
-let allProducts = [];
-
-// 1. Проверка регистрации при загрузке страницы (автовход со 2-го раза)
+// 1. Проверка регистрации при загрузке страницы
 window.addEventListener('DOMContentLoaded', async () => {
   const savedRaw = localStorage.getItem('bereket_seller');
 
@@ -41,14 +40,13 @@ window.addEventListener('DOMContentLoaded', async () => {
         updateHeaderInfo();
         document.getElementById('regModal').classList.remove('active');
         await loadProducts();
-        return; // Автовход выполнен, окно регистрации не показываем
+        return;
       }
     } catch (e) {
       localStorage.removeItem('bereket_seller');
     }
   }
 
-  // Показываем окно регистрации только при самом первом входе
   document.getElementById('regModal').classList.add('active');
   await loadProducts();
 });
@@ -60,7 +58,7 @@ function updateHeaderInfo() {
   }
 }
 
-// 2. Регистрация с проверкой уникальности и железным сохранением входа
+// 2. Регистрация точки
 document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('regSubmitBtn');
@@ -75,9 +73,8 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   const last_name = document.getElementById('regLastName').value.trim();
 
   try {
-    // Проверяем, не заняты ли отдел, телефон или фамилия с другого устройства
     const query = `or=(department.ilike.${encodeURIComponent(department)},phone.eq.${encodeURIComponent(phone)},last_name.ilike.${encodeURIComponent(last_name)})`;
-    const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&${query}`, { headers: HEADERS });
+    const checkRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&${query}`, { headers: HEADERS });
     const existing = await checkRes.json();
 
     if (Array.isArray(existing) && existing.length > 0) {
@@ -93,8 +90,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       return;
     }
 
-    // Сохраняем нового продавца в Supabase
-    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/sellers`, {
+    const insertRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers`, {
       method: 'POST',
       headers: HEADERS,
       body: JSON.stringify({ department, phone, first_name, last_name })
@@ -105,7 +101,6 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       throw new Error(errData.message || 'Ошибка регистрации');
     }
 
-    // Надёжно получаем созданную запись продавца
     let newSeller = null;
     try {
       const resJson = await insertRes.json();
@@ -113,12 +108,11 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
     } catch (_) {}
 
     if (!newSeller) {
-      const fetchCreated = await fetch(`${SUPABASE_URL}/rest/v1/sellers?phone=eq.${encodeURIComponent(phone)}&select=*`, { headers: HEADERS });
+      const fetchCreated = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?phone=eq.${encodeURIComponent(phone)}&select=*`, { headers: HEADERS });
       const createdList = await fetchCreated.json();
       newSeller = createdList[0];
     }
 
-    // Запоминаем устройство в localStorage, чтобы больше не просить регистрацию
     localStorage.setItem('bereket_seller', JSON.stringify(newSeller));
     currentSeller = newSeller;
     updateHeaderInfo();
@@ -131,7 +125,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 3. Управление модалкой товара и счётчиком 40 символов
+// 3. Управление модалками и счётчиком символов
 function openAddModal() {
   if (!currentSeller) {
     document.getElementById('regModal').classList.add('active');
@@ -144,12 +138,34 @@ function closeAddModal() {
   document.getElementById('addModal').classList.remove('active');
 }
 
-function updateCounter() {
-  const len = document.getElementById('prodDesc').value.length;
-  document.getElementById('charCount').textContent = len;
+function updateCounter(inputId, counterId) {
+  const len = document.getElementById(inputId).value.length;
+  document.getElementById(counterId).textContent = len;
 }
 
-// 4. Загрузка фото и публикация товара
+// Вспомогательная функция загрузки фото в Storage
+async function uploadDevicePhoto(file) {
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+  const uploadRes = await safeFetch(`${SUPABASE_URL}/storage/v1/object/Devices/${fileName}`, {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': file.type
+    },
+    body: file
+  });
+
+  if (!uploadRes.ok) {
+    const upErr = await uploadRes.json();
+    throw new Error(upErr.message || 'Не удалось загрузить фото');
+  }
+
+  return `${SUPABASE_URL}/storage/v1/object/public/Devices/${fileName}`;
+}
+// 4. Публикация нового товара
 document.getElementById('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('addSubmitBtn');
@@ -164,29 +180,9 @@ document.getElementById('addForm').addEventListener('submit', async (e) => {
     const condition = document.getElementById('prodCondition').value;
     const description = document.getElementById('prodDesc').value.trim().slice(0, 40);
 
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
+    const imageUrl = await uploadDevicePhoto(file);
 
-    // Загружаем файл в бакет Devices напрямую
-    const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/Devices/${fileName}`, {
-      method: 'POST',
-      headers: {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        'Content-Type': file.type
-      },
-      body: file
-    });
-
-    if (!uploadRes.ok) {
-      const upErr = await uploadRes.json();
-      throw new Error(upErr.message || 'Не удалось загрузить фото в бакет Devices');
-    }
-
-    const imageUrl = `${SUPABASE_URL}/storage/v1/object/public/Devices/${fileName}`;
-
-    // Сохраняем товар в таблицу products
-    const prodRes = await fetch(`${SUPABASE_URL}/rest/v1/products`, {
+    const prodRes = await safeFetch(`${SUPABASE_URL}/rest/v1/products`, {
       method: 'POST',
       headers: HEADERS,
       body: JSON.stringify({
@@ -204,7 +200,7 @@ document.getElementById('addForm').addEventListener('submit', async (e) => {
     }
 
     document.getElementById('addForm').reset();
-    updateCounter();
+    updateCounter('prodDesc', 'charCount');
     closeAddModal();
     await loadProducts();
   } catch (err) {
@@ -216,16 +212,129 @@ document.getElementById('addForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 5. Загрузка и отрисовка витрины товаров
+// 5. Переключение режима "Мои товары"
+function toggleMyProducts() {
+  if (!currentSeller) {
+    document.getElementById('regModal').classList.add('active');
+    return;
+  }
+
+  showingMyOnly = !showingMyOnly;
+  const btn = document.getElementById('myProductsBtn');
+  const banner = document.getElementById('viewModeBanner');
+
+  if (showingMyOnly) {
+    btn.classList.add('active-filter');
+    btn.textContent = '🌐 Все товары';
+    banner.style.display = 'flex';
+  } else {
+    btn.classList.remove('active-filter');
+    btn.textContent = '📦 Мои товары';
+    banner.style.display = 'none';
+  }
+
+  filterProducts();
+}
+
+// 6. Редактирование своего товара
+function openEditModal(id) {
+  const product = allProducts.find(p => p.id === id);
+  if (!product) return;
+
+  document.getElementById('editProdId').value = product.id;
+  document.getElementById('editOldImageUrl').value = product.image_url;
+  document.getElementById('editProdTitle').value = product.title;
+  document.getElementById('editProdCondition').value = product.condition;
+  document.getElementById('editProdDesc').value = product.description || '';
+  document.getElementById('editProdImage').value = '';
+  updateCounter('editProdDesc', 'editCharCount');
+
+  document.getElementById('editModal').classList.add('active');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('active');
+}
+
+document.getElementById('editForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('editSubmitBtn');
+  const errBox = document.getElementById('editError');
+  errBox.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = 'Сохранение...';
+
+  try {
+    const id = document.getElementById('editProdId').value;
+    let imageUrl = document.getElementById('editOldImageUrl').value;
+    const newFile = document.getElementById('editProdImage').files[0];
+
+    if (newFile) {
+      btn.textContent = 'Загрузка нового фото...';
+      imageUrl = await uploadDevicePhoto(newFile);
+    }
+
+    const title = document.getElementById('editProdTitle').value.trim();
+    const condition = document.getElementById('editProdCondition').value;
+    const description = document.getElementById('editProdDesc').value.trim().slice(0, 40);
+
+    const patchRes = await safeFetch(`${SUPABASE_URL}/rest/v1/products?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({
+        title,
+        condition,
+        description,
+        image_url: imageUrl
+      })
+    });
+
+    if (!patchRes.ok) {
+      const errData = await patchRes.json();
+      throw new Error(errData.message || 'Не удалось обновить товар');
+    }
+
+    closeEditModal();
+    await loadProducts();
+  } catch (err) {
+    errBox.textContent = 'Ошибка: ' + err.message;
+    errBox.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Сохранить изменения';
+  }
+});
+
+// 7. Снятие товара с продажи (удаление)
+async function deleteProduct(id, title) {
+  if (!confirm(`Снять с продажи «${title}»? Товар удалится с витрины.`)) return;
+
+  try {
+    const delRes = await safeFetch(`${SUPABASE_URL}/rest/v1/products?id=eq.${id}`, {
+      method: 'DELETE',
+      headers: HEADERS
+    });
+
+    if (!delRes.ok) {
+      throw new Error('Ошибка при удалении товара');
+    }
+
+    await loadProducts();
+  } catch (err) {
+    alert('Ошибка: ' + err.message);
+  }
+}
+
+// 8. Загрузка и отрисовка витрины товаров
 async function loadProducts() {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name)&order=created_at.desc`, {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name)&order=created_at.desc`, {
       headers: HEADERS
     });
     const data = await res.json();
     if (Array.isArray(data)) {
       allProducts = data;
-      renderProducts(allProducts);
+      filterProducts();
     }
   } catch (err) {
     console.error('Ошибка загрузки товаров:', err);
@@ -237,12 +346,22 @@ function renderProducts(list) {
   grid.innerHTML = '';
 
   if (list.length === 0) {
-    grid.innerHTML = '<p style="color: var(--text-muted);">Пока нет выставленных девайсов. Будьте первым!</p>';
+    grid.innerHTML = showingMyOnly
+      ? '<p style="color: var(--text-muted);">У вас пока нет выставленных девайсов.</p>'
+      : '<p style="color: var(--text-muted);">Пока нет выставленных девайсов. Будьте первым!</p>';
     return;
   }
 
   list.forEach(item => {
     const s = item.sellers || {};
+    const isOwner = currentSeller && item.seller_id === currentSeller.id;
+
+    const ownerControls = isOwner ? `
+      <div class="owner-actions">
+        <button class="btn-edit" onclick="openEditModal('${item.id}')">✏️ Изменить</button>
+        <button class="btn-delete" onclick="deleteProduct('${item.id}', '${item.title.replace(/'/g, "\\'")}')">🗑️ Снять с продажи</button>
+      </div>` : '';
+
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
@@ -256,16 +375,23 @@ function renderProducts(list) {
           <span>👤 ${s.first_name || ''} ${s.last_name || ''}</span>
           <span>📞 <a href="tel:${s.phone}" class="seller-phone">${s.phone || '—'}</a></span>
         </div>
+        ${ownerControls}
       </div>
     `;
     grid.appendChild(card);
   });
 }
 
-// Живой поиск по названию или отделу
+// Живой поиск с учётом вкладки "Мои товары"
 function filterProducts() {
   const q = document.getElementById('searchInput').value.toLowerCase();
-  const filtered = allProducts.filter(p =>
+  let list = allProducts;
+
+  if (showingMyOnly && currentSeller) {
+    list = list.filter(p => p.seller_id === currentSeller.id);
+  }
+
+  const filtered = list.filter(p =>
     p.title.toLowerCase().includes(q) ||
     (p.sellers && p.sellers.department.toLowerCase().includes(q))
   );

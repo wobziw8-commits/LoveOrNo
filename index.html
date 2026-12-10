@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BEREKET GRAND // ПОДВАЛ ДЕВАЙСЫ</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://unpkg.com"></script>
 </head>
 <body>
 
@@ -14,12 +13,18 @@
     <div class="logo">⚡ BEREKET GRAND // ПОДВАЛ</div>
     <div class="user-badge">
       <span id="headerSellerInfo">Загрузка...</span>
+      <button id="myProductsBtn" class="btn btn-cyan" onclick="toggleMyProducts()">📦 Мои товары</button>
       <button class="btn btn-neon" onclick="openAddModal()">+ Выставить девайс</button>
     </div>
   </header>
 
   <!-- ОСНОВНОЙ КОНТЕНТ -->
   <div class="container">
+    <div id="viewModeBanner" class="view-banner" style="display: none;">
+      <span>📂 Показаны только ваши товары (можно редактировать или снять с продажи)</span>
+      <button class="btn btn-cyan btn-sm" onclick="toggleMyProducts()">← Вернуться ко всем товарам</button>
+    </div>
+
     <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Поиск по названию девайса или номеру отдела..." oninput="filterProducts()">
     <div id="productsGrid" class="products-grid"></div>
   </div>
@@ -79,10 +84,47 @@
         </div>
         <div class="form-group">
           <label>Доп. описание (макс. 40 символов)</label>
-          <input type="text" id="prodDesc" maxlength="40" placeholder="АКБ 98%, полный комплект, торг" oninput="updateCounter()">
+          <input type="text" id="prodDesc" maxlength="40" placeholder="АКБ 98%, полный комплект, торг" oninput="updateCounter('prodDesc', 'charCount')">
           <div class="char-counter"><span id="charCount">0</span> / 40</div>
         </div>
         <button type="submit" id="addSubmitBtn" class="btn btn-cyan full-width">Опубликовать</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА 3: РЕДАКТИРОВАНИЕ ТОВАРА -->
+  <div id="editModal" class="modal-overlay">
+    <div class="modal">
+      <button class="close-btn" onclick="closeEditModal()">&times;</button>
+      <h2>Изменить девайс</h2>
+      <p class="sub">Оставьте поле фото пустым, если хотите оставить старую картинку</p>
+      <div id="editError" class="error-msg"></div>
+      <form id="editForm">
+        <input type="hidden" id="editProdId">
+        <input type="hidden" id="editOldImageUrl">
+        <div class="form-group">
+          <label>Новое фото (необязательно)</label>
+          <input type="file" id="editProdImage" accept="image/*">
+        </div>
+        <div class="form-group">
+          <label>Название девайса</label>
+          <input type="text" id="editProdTitle" required>
+        </div>
+        <div class="form-group">
+          <label>Состояние</label>
+          <select id="editProdCondition" required>
+            <option value="Новый (запечатан)">Новый (запечатан)</option>
+            <option value="Как новый (идеал)">Как новый (идеал)</option>
+            <option value="Б/У (хорошее)">Б/У (хорошее)</option>
+            <option value="На запчасти / требует ремонта">На запчасти / требует ремонта</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Доп. описание (макс. 40 символов)</label>
+          <input type="text" id="editProdDesc" maxlength="40" oninput="updateCounter('editProdDesc', 'editCharCount')">
+          <div class="char-counter"><span id="editCharCount">0</span> / 40</div>
+        </div>
+        <button type="submit" id="editSubmitBtn" class="btn btn-neon full-width">Сохранить изменения</button>
       </form>
     </div>
   </div>
