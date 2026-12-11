@@ -2,7 +2,7 @@
 // ПОДКЛЮЧЕНИЕ К SUPABASE (БЕЗ /rest/v1/ В КОНЦЕ!)
 // ==========================================
 const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzdFPBZCQPCF_Adf3Bw_EUsuOnhy';
+const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
 // ==========================================
 
 const HEADERS = {
@@ -27,16 +27,6 @@ async function safeFetch(url, options = {}, retries = 3) {
       await new Promise(res => setTimeout(res, 700));
     }
   }
-}
-
-// Активация режима админа по двойному нажатию на логотип
-function activateAdminMode() {
-  if (isAdmin) return;
-  isAdmin = true;
-  localStorage.setItem('bereket_admin', 'true');
-  applyAdminUI();
-  renderProducts(allProducts);
-  alert('👑 Режим администратора активирован и сохранён на этом устройстве!');
 }
 
 function applyAdminUI() {
