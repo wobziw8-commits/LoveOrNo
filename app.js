@@ -1,7 +1,7 @@
 // ==========================================
-// ПОДКЛЮЧЕНИЕ К SUPABASE (БЕЗ /rest/v1/ В КОНЦЕ!)
+// ПОДКЛЮЧЕНИЕ К SUPABASE
 // ==========================================
-const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
+const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co/';
 const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
 // ==========================================
 
@@ -17,7 +17,7 @@ let allProducts = [];
 let showingMyOnly = false;
 let isAdmin = localStorage.getItem('bereket_admin') === 'true';
 
-// Умный fetch с автоповтором
+// Умный fetch с автоповтором при слабой связи в подвале
 async function safeFetch(url, options = {}, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
@@ -36,7 +36,7 @@ function applyAdminUI() {
   }
 }
 
-// 1. Проверка регистрации и прав админа при загрузке страницы
+// 1. Проверка регистрации, прав админа и статуса заморозки при загрузке страницы
 window.addEventListener('DOMContentLoaded', async () => {
   applyAdminUI();
   const savedRaw = localStorage.getItem('bereket_seller');
@@ -46,6 +46,24 @@ window.addEventListener('DOMContentLoaded', async () => {
       const parsed = JSON.parse(savedRaw);
       if (parsed && parsed.id) {
         currentSeller = parsed;
+
+        // Проверяем свежий статус аккаунта в базе Supabase (не заморожен ли он)
+        const statusRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${parsed.id}&select=*`, {
+          headers: HEADERS
+        });
+        const freshData = await statusRes.json();
+
+        if (Array.isArray(freshData) && freshData.length > 0) {
+          currentSeller = freshData[0];
+          localStorage.setItem('bereket_seller', JSON.stringify(currentSeller));
+
+          // Если пользователь заморожен (и он не админ) — блокируем сайт экраном заморозки
+          if (currentSeller.is_frozen && !isAdmin) {
+            document.getElementById('frozenScreen').style.display = 'flex';
+            return;
+          }
+        }
+
         updateHeaderInfo();
         document.getElementById('regModal').classList.remove('active');
         await loadProducts();
@@ -66,7 +84,6 @@ function updateHeaderInfo() {
       `Отдел: ${currentSeller.department} | ${currentSeller.first_name} ${currentSeller.last_name}`;
   }
 }
-
 // 2. Регистрация точки
 document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -102,7 +119,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
     const insertRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers`, {
       method: 'POST',
       headers: HEADERS,
-      body: JSON.stringify({ department, phone, first_name, last_name })
+      body: JSON.stringify({ department, phone, first_name, last_name, is_frozen: false })
     });
 
     if (!insertRes.ok) {
@@ -173,6 +190,7 @@ async function uploadDevicePhoto(file) {
 
   return `${SUPABASE_URL}/storage/v1/object/public/Devices/${fileName}`;
 }
+
 // 4. Публикация нового товара
 document.getElementById('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -243,7 +261,6 @@ function toggleMyProducts() {
 
   filterProducts();
 }
-
 // 6. Редактирование товара (своего или любого, если включён админ)
 function openEditModal(id) {
   const product = allProducts.find(p => p.id === id);
@@ -333,7 +350,7 @@ async function deleteProduct(id, title) {
   }
 }
 
-// 8. Список зарегистрированных людей (только для админа)
+// 8. Список зарегистрированных людей и заморозка (только для админа)
 async function openSellersModal() {
   if (!isAdmin) return;
   document.getElementById('sellersModal').classList.add('active');
@@ -354,19 +371,50 @@ async function openSellersModal() {
 
     container.innerHTML = '';
     sellers.forEach(s => {
+      const isFrozen = Boolean(s.is_frozen);
+      const freezeBtnHtml = isFrozen
+        ? `<button class="btn-unfreeze" onclick="toggleFreezeSeller('${s.id}', false, '${s.department}')">🔥 Разморозить</button>`
+        : `<button class="btn-freeze" onclick="toggleFreezeSeller('${s.id}', true, '${s.department}')">❄️ Заморозить</button>`;
+
       const row = document.createElement('div');
       row.className = 'seller-row';
+      if (isFrozen) row.style.borderColor = '#00f3ff';
+
       row.innerHTML = `
         <div class="seller-row-info">
-          <strong>📍 Отдел: ${s.department}</strong> — ${s.first_name} ${s.last_name}<br>
+          <strong>📍 Отдел: ${s.department}</strong> — ${s.first_name} ${s.last_name}
+          ${isFrozen ? '<span style="color: #00f3ff; font-weight: bold;"> [ЗАМОРОЖЕН]</span>' : ''}<br>
           📞 <a href="tel:${s.phone}">${s.phone}</a>
         </div>
-        <button class="btn-delete" style="flex: 0 0 auto; padding: 6px 12px;" onclick="deleteSeller('${s.id}', '${s.department}')">Удалить точку</button>
+        <div class="seller-actions">
+          ${freezeBtnHtml}
+          <button class="btn-delete" style="flex: 0 0 auto; padding: 6px 12px;" onclick="deleteSeller('${s.id}', '${s.department}')">Удалить точку</button>
+        </div>
       `;
       container.appendChild(row);
     });
   } catch (err) {
     container.innerHTML = `<p style="color: #ff4d4d;">Ошибка загрузки: ${err.message}</p>`;
+  }
+}
+
+async function toggleFreezeSeller(id, freezeState, dept) {
+  if (!isAdmin) return;
+  const actionText = freezeState ? `Заморозить отдел ${dept}?` : `Разморозить отдел ${dept}?`;
+  if (!confirm(actionText)) return;
+
+  try {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ is_frozen: freezeState })
+    });
+
+    if (!res.ok) throw new Error('Не удалось изменить статус заморозки');
+    await openSellersModal();
+    await loadProducts();
+  } catch (err) {
+    alert('Ошибка: ' + err.message);
   }
 }
 
@@ -391,10 +439,10 @@ async function deleteSeller(id, dept) {
   }
 }
 
-// 9. Загрузка и отрисовка витрины товаров
+// 9. Загрузка и отрисовка витрины товаров (скрывает товары замороженных продавцов)
 async function loadProducts() {
   try {
-    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name)&order=created_at.desc`, {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name,is_frozen)&order=created_at.desc`, {
       headers: HEADERS
     });
     const data = await res.json();
@@ -448,10 +496,15 @@ function renderProducts(list) {
   });
 }
 
-// Живой поиск с учётом вкладки "Мои товары"
+// Живой поиск с учётом вкладки "Мои товары" и статуса заморозки
 function filterProducts() {
   const q = document.getElementById('searchInput').value.toLowerCase();
   let list = allProducts;
+
+  // Скрываем товары замороженных продавцов от обычных покупателей (админ их видит)
+  if (!isAdmin) {
+    list = list.filter(p => !(p.sellers && p.sellers.is_frozen));
+  }
 
   if (showingMyOnly && currentSeller) {
     list = list.filter(p => p.seller_id === currentSeller.id);

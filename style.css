@@ -486,3 +486,113 @@ html, body {
     padding: 22px 18px;
   }
 }
+
+/* ==========================================
+   ЭКРАН ЗАМОРОЗКИ И КНОПКИ В СПИСКЕ АДМИНА
+   ========================================== */
+.frozen-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.97);
+  backdrop-filter: blur(15px);
+  z-index: 99999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.frozen-box {
+  background: #0d1326;
+  border: 2px solid #00f3ff;
+  box-shadow: 0 0 40px rgba(0, 243, 255, 0.35), inset 0 0 20px rgba(0, 243, 255, 0.15);
+  border-radius: 20px;
+  padding: 35px 25px;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+}
+
+.frozen-icon {
+  font-size: 3.5rem;
+  margin-bottom: 10px;
+  text-shadow: 0 0 20px #00f3ff;
+}
+
+.frozen-box h1 {
+  color: #00f3ff;
+  font-size: 2rem;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 15px;
+  text-shadow: 0 0 15px rgba(0, 243, 255, 0.7);
+}
+
+.frozen-box p {
+  color: #e2e8f0;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 15px;
+}
+
+.frozen-appeal {
+  color: #94a3b8 !important;
+  font-size: 0.9rem !important;
+}
+
+.btn-whatsapp {
+  display: inline-block;
+  width: 100%;
+  margin-top: 10px;
+  background: linear-gradient(45deg, #25d366, #128c7e);
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 0 20px rgba(37, 211, 102, 0.4);
+}
+
+.btn-whatsapp:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 30px rgba(37, 211, 102, 0.8);
+}
+
+.seller-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-freeze {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #00f3ff;
+  background: rgba(0, 243, 255, 0.12);
+  color: #00f3ff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-freeze:hover {
+  background: #00f3ff;
+  color: #000;
+  box-shadow: 0 0 12px rgba(0, 243, 255, 0.6);
+}
+
+.btn-unfreeze {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #25d366;
+  background: rgba(37, 211, 102, 0.15);
+  color: #25d366;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-unfreeze:hover {
+  background: #25d366;
+  color: #000;
+  box-shadow: 0 0 12px rgba(37, 211, 102, 0.6);
+}
