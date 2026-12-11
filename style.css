@@ -430,3 +430,59 @@ header {
   color: var(--neon-cyan);
   text-decoration: none;
 }
+
+/* ==========================================
+   АДАПТАЦИЯ ПОД ТЕЛЕФОНЫ (МОБИЛЬНАЯ ВЕРСИЯ)
+   ========================================== */
+html, body {
+  overflow-x: hidden;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  header {
+    padding: 15px 4%;
+    gap: 12px;
+  }
+
+  .logo {
+    font-size: 1.25rem;
+    width: 100%;
+  }
+
+  .user-badge {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  #headerSellerInfo {
+    width: 100%;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.15);
+  }
+
+  .user-badge .btn {
+    flex: 1 1 auto;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .container {
+    margin: 20px auto;
+    padding: 0 15px;
+  }
+
+  .products-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .modal {
+    padding: 22px 18px;
+  }
+}
