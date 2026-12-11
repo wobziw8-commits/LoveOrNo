@@ -2,7 +2,7 @@
 // ПОДКЛЮЧЕНИЕ К SUPABASE (БЕЗ /rest/v1/ В КОНЦЕ!)
 // ==========================================
 const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
+const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzdFPBZCQPCF_Adf3Bw_EUsuOnhy';
 // ==========================================
 
 const HEADERS = {
@@ -15,8 +15,9 @@ const HEADERS = {
 let currentSeller = null;
 let allProducts = [];
 let showingMyOnly = false;
+let isAdmin = localStorage.getItem('bereket_admin') === 'true';
 
-// Умный fetch с автоповтором при слабой связи в подвале
+// Умный fetch с автоповтором
 async function safeFetch(url, options = {}, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
@@ -28,8 +29,26 @@ async function safeFetch(url, options = {}, retries = 3) {
   }
 }
 
-// 1. Проверка регистрации при загрузке страницы
+// Активация режима админа по двойному нажатию на логотип
+function activateAdminMode() {
+  if (isAdmin) return;
+  isAdmin = true;
+  localStorage.setItem('bereket_admin', 'true');
+  applyAdminUI();
+  renderProducts(allProducts);
+  alert('👑 Режим администратора активирован и сохранён на этом устройстве!');
+}
+
+function applyAdminUI() {
+  if (isAdmin) {
+    document.getElementById('adminBadge').style.display = 'inline-block';
+    document.getElementById('adminSellersBtn').style.display = 'inline-block';
+  }
+}
+
+// 1. Проверка регистрации и прав админа при загрузке страницы
 window.addEventListener('DOMContentLoaded', async () => {
+  applyAdminUI();
   const savedRaw = localStorage.getItem('bereket_seller');
 
   if (savedRaw && savedRaw !== 'undefined' && savedRaw !== 'null') {
@@ -127,7 +146,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
 
 // 3. Управление модалками и счётчиком символов
 function openAddModal() {
-  if (!currentSeller) {
+  if (!currentSeller && !isAdmin) {
     document.getElementById('regModal').classList.add('active');
     return;
   }
@@ -143,7 +162,6 @@ function updateCounter(inputId, counterId) {
   document.getElementById(counterId).textContent = len;
 }
 
-// Вспомогательная функция загрузки фото в Storage
 async function uploadDevicePhoto(file) {
   const fileExt = file.name.split('.').pop();
   const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
@@ -186,7 +204,7 @@ document.getElementById('addForm').addEventListener('submit', async (e) => {
       method: 'POST',
       headers: HEADERS,
       body: JSON.stringify({
-        seller_id: currentSeller.id,
+        seller_id: currentSeller ? currentSeller.id : null,
         title,
         condition,
         description,
@@ -236,7 +254,7 @@ function toggleMyProducts() {
   filterProducts();
 }
 
-// 6. Редактирование своего товара
+// 6. Редактирование товара (своего или любого, если включён админ)
 function openEditModal(id) {
   const product = allProducts.find(p => p.id === id);
   if (!product) return;
@@ -305,7 +323,7 @@ document.getElementById('editForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 7. Снятие товара с продажи (удаление)
+// 7. Снятие товара с продажи (своего или любого для админа)
 async function deleteProduct(id, title) {
   if (!confirm(`Снять с продажи «${title}»? Товар удалится с витрины.`)) return;
 
@@ -325,7 +343,65 @@ async function deleteProduct(id, title) {
   }
 }
 
-// 8. Загрузка и отрисовка витрины товаров
+// 8. Список зарегистрированных людей (только для админа)
+async function openSellersModal() {
+  if (!isAdmin) return;
+  document.getElementById('sellersModal').classList.add('active');
+  const container = document.getElementById('sellersList');
+  container.innerHTML = 'Загрузка списка...';
+
+  try {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&order=created_at.desc`, {
+      headers: HEADERS
+    });
+    const sellers = await res.json();
+    document.getElementById('sellersCount').textContent = sellers.length;
+
+    if (sellers.length === 0) {
+      container.innerHTML = '<p style="color: var(--text-muted);">Пока никто не зарегистрировался.</p>';
+      return;
+    }
+
+    container.innerHTML = '';
+    sellers.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'seller-row';
+      row.innerHTML = `
+        <div class="seller-row-info">
+          <strong>📍 Отдел: ${s.department}</strong> — ${s.first_name} ${s.last_name}<br>
+          📞 <a href="tel:${s.phone}">${s.phone}</a>
+        </div>
+        <button class="btn-delete" style="flex: 0 0 auto; padding: 6px 12px;" onclick="deleteSeller('${s.id}', '${s.department}')">Удалить точку</button>
+      `;
+      container.appendChild(row);
+    });
+  } catch (err) {
+    container.innerHTML = `<p style="color: #ff4d4d;">Ошибка загрузки: ${err.message}</p>`;
+  }
+}
+
+function closeSellersModal() {
+  document.getElementById('sellersModal').classList.remove('active');
+}
+
+async function deleteSeller(id, dept) {
+  if (!isAdmin) return;
+  if (!confirm(`Удалить отдел ${dept} и все его товары из базы?`)) return;
+
+  try {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, {
+      method: 'DELETE',
+      headers: HEADERS
+    });
+    if (!res.ok) throw new Error('Не удалось удалить точку');
+    await openSellersModal();
+    await loadProducts();
+  } catch (err) {
+    alert('Ошибка: ' + err.message);
+  }
+}
+
+// 9. Загрузка и отрисовка витрины товаров
 async function loadProducts() {
   try {
     const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name)&order=created_at.desc`, {
@@ -354,9 +430,9 @@ function renderProducts(list) {
 
   list.forEach(item => {
     const s = item.sellers || {};
-    const isOwner = currentSeller && item.seller_id === currentSeller.id;
+    const canManage = isAdmin || (currentSeller && item.seller_id === currentSeller.id);
 
-    const ownerControls = isOwner ? `
+    const ownerControls = canManage ? `
       <div class="owner-actions">
         <button class="btn-edit" onclick="openEditModal('${item.id}')">✏️ Изменить</button>
         <button class="btn-delete" onclick="deleteProduct('${item.id}', '${item.title.replace(/'/g, "\\'")}')">🗑️ Снять с продажи</button>

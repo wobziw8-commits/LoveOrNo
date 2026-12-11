@@ -8,11 +8,14 @@
 </head>
 <body>
 
-  <!-- ШАПКА -->
+  <!-- ШАПКА (УДАЛИТЕ ondblclick="activateAdminMode()" ПОСЛЕ АКТИВАЦИИ АДМИНКИ НА СВОИХ УСТРОЙСТВАХ) -->
   <header>
-    <div class="logo">⚡ BEREKET GRAND // ПОДВАЛ</div>
+    <div class="logo" ondblclick="activateAdminMode()" style="cursor: pointer; user-select: none;">
+      ⚡ BEREKET GRAND // ПОДВАЛ <span id="adminBadge" class="admin-tag" style="display: none;">ADMIN</span>
+    </div>
     <div class="user-badge">
       <span id="headerSellerInfo">Загрузка...</span>
+      <button id="adminSellersBtn" class="btn btn-admin" style="display: none;" onclick="openSellersModal()">👑 Продавцы</button>
       <button id="myProductsBtn" class="btn btn-cyan" onclick="toggleMyProducts()">📦 Мои товары</button>
       <button class="btn btn-neon" onclick="openAddModal()">+ Выставить девайс</button>
     </div>
@@ -126,6 +129,16 @@
         </div>
         <button type="submit" id="editSubmitBtn" class="btn btn-neon full-width">Сохранить изменения</button>
       </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА 4: СПИСОК ЗАРЕГИСТРИРОВАННЫХ ЛЮДЕЙ (ТОЛЬКО ДЛЯ АДМИНА) -->
+  <div id="sellersModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeSellersModal()">&times;</button>
+      <h2>👑 Зарегистрированные продавцы</h2>
+      <p class="sub">Всего точек в базе: <span id="sellersCount">0</span></p>
+      <div id="sellersList" class="sellers-list">Загрузка списка...</div>
     </div>
   </div>
 
