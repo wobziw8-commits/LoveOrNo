@@ -596,3 +596,49 @@ html, body {
   color: #000;
   box-shadow: 0 0 12px rgba(37, 211, 102, 0.6);
 }
+
+/* Вкладки Регистрация / Вход и кнопка Обнулить */
+.auth-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 12px;
+}
+
+.auth-tab {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 243, 255, 0.3);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.auth-tab.active {
+  background: rgba(0, 243, 255, 0.18);
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(0, 243, 255, 0.3);
+}
+
+.btn-reset-acc {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #ff9900;
+  background: rgba(255, 153, 0, 0.15);
+  color: #ffb84d;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-reset-acc:hover {
+  background: #ff9900;
+  color: #000;
+  box-shadow: 0 0 12px rgba(255, 153, 0, 0.6);
+}

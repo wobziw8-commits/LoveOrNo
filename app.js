@@ -1,7 +1,7 @@
 // ==========================================
-// ПОДКЛЮЧЕНИЕ К SUPABASE
+// ПОДКЛЮЧЕНИЕ К SUPABASE (БЕЗ /rest/v1/ В КОНЦЕ!)
 // ==========================================
-const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co/';
+const SUPABASE_URL = 'https://jbkshkhvyzosfxkverwt.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_PmrkzDfPBZCQPCF_ADf3Bw_EUsuOnhy';
 // ==========================================
 
@@ -17,7 +17,6 @@ let allProducts = [];
 let showingMyOnly = false;
 let isAdmin = localStorage.getItem('bereket_admin') === 'true';
 
-// Умный fetch с автоповтором при слабой связи в подвале
 async function safeFetch(url, options = {}, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
@@ -36,7 +35,27 @@ function applyAdminUI() {
   }
 }
 
-// 1. Проверка регистрации, прав админа и статуса заморозки при загрузке страницы
+// Переключение вкладок "Регистрация" и "Войти в аккаунт"
+function switchAuthTab(tab) {
+  const regSec = document.getElementById('regSection');
+  const loginSec = document.getElementById('loginSection');
+  const tabReg = document.getElementById('tabRegBtn');
+  const tabLogin = document.getElementById('tabLoginBtn');
+
+  if (tab === 'reg') {
+    regSec.style.display = 'block';
+    loginSec.style.display = 'none';
+    tabReg.classList.add('active');
+    tabLogin.classList.remove('active');
+  } else {
+    regSec.style.display = 'none';
+    loginSec.style.display = 'block';
+    tabReg.classList.remove('active');
+    tabLogin.classList.add('active');
+  }
+}
+
+// 1. Проверка регистрации, заморозки и обнуления при загрузке страницы
 window.addEventListener('DOMContentLoaded', async () => {
   applyAdminUI();
   const savedRaw = localStorage.getItem('bereket_seller');
@@ -45,23 +64,31 @@ window.addEventListener('DOMContentLoaded', async () => {
     try {
       const parsed = JSON.parse(savedRaw);
       if (parsed && parsed.id) {
-        currentSeller = parsed;
-
-        // Проверяем свежий статус аккаунта в базе Supabase (не заморожен ли он)
         const statusRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${parsed.id}&select=*`, {
           headers: HEADERS
         });
         const freshData = await statusRes.json();
 
+        // Если аккаунт был ОБНУЛЁН админом (записи больше нет в базе) — сбрасываем локальную сессию и просим регистрацию заново
+        if (Array.isArray(freshData) && freshData.length === 0) {
+          localStorage.removeItem('bereket_seller');
+          currentSeller = null;
+          document.getElementById('headerSellerInfo').textContent = 'Аккаунт обнулён';
+          document.getElementById('regModal').classList.add('active');
+          await loadProducts();
+          return;
+        }
+
         if (Array.isArray(freshData) && freshData.length > 0) {
           currentSeller = freshData[0];
           localStorage.setItem('bereket_seller', JSON.stringify(currentSeller));
 
-          // Если пользователь заморожен (и он не админ) — блокируем сайт экраном заморозки
           if (currentSeller.is_frozen && !isAdmin) {
             document.getElementById('frozenScreen').style.display = 'flex';
             return;
           }
+        } else {
+          currentSeller = parsed;
         }
 
         updateHeaderInfo();
@@ -84,7 +111,7 @@ function updateHeaderInfo() {
       `Отдел: ${currentSeller.department} | ${currentSeller.first_name} ${currentSeller.last_name}`;
   }
 }
-// 2. Регистрация точки
+// 2А. Регистрация новой точки (с паролем)
 document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('regSubmitBtn');
@@ -97,6 +124,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   const phone = document.getElementById('regPhone').value.trim();
   const first_name = document.getElementById('regFirstName').value.trim();
   const last_name = document.getElementById('regLastName').value.trim();
+  const password = document.getElementById('regPassword').value.trim();
 
   try {
     const query = `or=(department.ilike.${encodeURIComponent(department)},phone.eq.${encodeURIComponent(phone)},last_name.ilike.${encodeURIComponent(last_name)})`;
@@ -104,7 +132,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
     const existing = await checkRes.json();
 
     if (Array.isArray(existing) && existing.length > 0) {
-      let reason = 'Эти данные уже зарегистрированы с другого устройства!';
+      let reason = 'Эти данные уже заняты! Если это ваш аккаунт — перейдите во вкладку «Войти в аккаунт».';
       if (existing.some(s => s.department.toUpperCase() === department)) reason = 'Этот номер отдела уже занят!';
       else if (existing.some(s => s.phone === phone)) reason = 'Этот номер телефона уже зарегистрирован!';
       else if (existing.some(s => s.last_name.toLowerCase() === last_name.toLowerCase())) reason = 'Эта фамилия уже зарегистрирована!';
@@ -112,14 +140,14 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
       errBox.textContent = '⛔ ' + reason;
       errBox.style.display = 'block';
       btn.disabled = false;
-      btn.textContent = 'Войти в маркет';
+      btn.textContent = 'Создать и войти';
       return;
     }
 
     const insertRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers`, {
       method: 'POST',
       headers: HEADERS,
-      body: JSON.stringify({ department, phone, first_name, last_name, is_frozen: false })
+      body: JSON.stringify({ department, phone, first_name, last_name, password, is_frozen: false })
     });
 
     if (!insertRes.ok) {
@@ -143,11 +171,59 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
     currentSeller = newSeller;
     updateHeaderInfo();
     document.getElementById('regModal').classList.remove('active');
+    await loadProducts();
   } catch (err) {
     errBox.textContent = 'Ошибка: ' + err.message;
     errBox.style.display = 'block';
     btn.disabled = false;
-    btn.textContent = 'Войти в маркет';
+    btn.textContent = 'Создать и войти';
+  }
+});
+
+// 2Б. Вход в уже существующий аккаунт по паролю (с другого или того же устройства)
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('loginSubmitBtn');
+  const errBox = document.getElementById('loginError');
+  errBox.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = 'Вход...';
+
+  const identifier = document.getElementById('loginIdentifier').value.trim();
+  const password = document.getElementById('loginPassword').value.trim();
+
+  try {
+    const query = `or=(phone.eq.${encodeURIComponent(identifier)},department.ilike.${encodeURIComponent(identifier)})`;
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&${query}`, { headers: HEADERS });
+    const found = await res.json();
+
+    if (!Array.isArray(found) || found.length === 0) {
+      throw new Error('Аккаунт с таким телефоном или отделом не найден');
+    }
+
+    const seller = found[0];
+    if (seller.password !== password) {
+      throw new Error('Неверный пароль от аккаунта');
+    }
+
+    localStorage.setItem('bereket_seller', JSON.stringify(seller));
+    currentSeller = seller;
+
+    if (currentSeller.is_frozen && !isAdmin) {
+      document.getElementById('regModal').classList.remove('active');
+      document.getElementById('frozenScreen').style.display = 'flex';
+      return;
+    }
+
+    updateHeaderInfo();
+    document.getElementById('regModal').classList.remove('active');
+    await loadProducts();
+  } catch (err) {
+    errBox.textContent = '⛔ ' + err.message;
+    errBox.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Войти в свой отдел';
   }
 });
 
@@ -261,7 +337,7 @@ function toggleMyProducts() {
 
   filterProducts();
 }
-// 6. Редактирование товара (своего или любого, если включён админ)
+// 6. Редактирование товара
 function openEditModal(id) {
   const product = allProducts.find(p => p.id === id);
   if (!product) return;
@@ -330,7 +406,7 @@ document.getElementById('editForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 7. Снятие товара с продажи (своего или любого для админа)
+// 7. Снятие товара с продажи
 async function deleteProduct(id, title) {
   if (!confirm(`Снять с продажи «${title}»? Товар удалится с витрины.`)) return;
 
@@ -350,7 +426,7 @@ async function deleteProduct(id, title) {
   }
 }
 
-// 8. Список зарегистрированных людей и заморозка (только для админа)
+// 8. Список продавцов, заморозка и ОБНУЛЕНИЕ аккаунта (только для админа)
 async function openSellersModal() {
   if (!isAdmin) return;
   document.getElementById('sellersModal').classList.add('active');
@@ -384,11 +460,11 @@ async function openSellersModal() {
         <div class="seller-row-info">
           <strong>📍 Отдел: ${s.department}</strong> — ${s.first_name} ${s.last_name}
           ${isFrozen ? '<span style="color: #00f3ff; font-weight: bold;"> [ЗАМОРОЖЕН]</span>' : ''}<br>
-          📞 <a href="tel:${s.phone}">${s.phone}</a>
+          📞 <a href="tel:${s.phone}">${s.phone}</a> | 🔑 Пароль: <span style="color: #94a3b8;">${s.password || '—'}</span>
         </div>
         <div class="seller-actions">
           ${freezeBtnHtml}
-          <button class="btn-delete" style="flex: 0 0 auto; padding: 6px 12px;" onclick="deleteSeller('${s.id}', '${s.department}')">Удалить точку</button>
+          <button class="btn-reset-acc" onclick="resetSellerAccount('${s.id}', '${s.department}', '${s.first_name} ${s.last_name}')">🔄 Обнулить</button>
         </div>
       `;
       container.appendChild(row);
@@ -418,28 +494,42 @@ async function toggleFreezeSeller(id, freezeState, dept) {
   }
 }
 
-function closeSellersModal() {
-  document.getElementById('sellersModal').classList.remove('active');
-}
-
-async function deleteSeller(id, dept) {
+// Полное обнуление аккаунта: удаляет продавца и его товары, освобождает отдел/телефон/фамилию и сбрасывает вход у пользователя
+async function resetSellerAccount(id, dept, fullName) {
   if (!isAdmin) return;
-  if (!confirm(`Удалить отдел ${dept} и все его товары из базы?`)) return;
+  if (!confirm(`ОБНУЛИТЬ аккаунт отдела ${dept} (${fullName})?\n\nВсе его товары удалятся, отдел/телефон/фамилия станут снова свободны, а при следующем заходе у пользователя снова попросит регистрацию.`)) return;
 
   try {
+    // Удаляем запись продавца (товары удалятся автоматически благодаря ON DELETE CASCADE)
     const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, {
       method: 'DELETE',
       headers: HEADERS
     });
-    if (!res.ok) throw new Error('Не удалось удалить точку');
-    await openSellersModal();
+
+    if (!res.ok) throw new Error('Не удалось обнулить аккаунт');
+
+    // Если админ обнулил сам свой тестовый аккаунт — сразу сбрасываем его локально
+    if (currentSeller && currentSeller.id === id) {
+      localStorage.removeItem('bereket_seller');
+      currentSeller = null;
+      document.getElementById('headerSellerInfo').textContent = 'Аккаунт обнулён';
+      closeSellersModal();
+      document.getElementById('regModal').classList.add('active');
+    } else {
+      await openSellersModal();
+    }
+
     await loadProducts();
   } catch (err) {
     alert('Ошибка: ' + err.message);
   }
 }
 
-// 9. Загрузка и отрисовка витрины товаров (скрывает товары замороженных продавцов)
+function closeSellersModal() {
+  document.getElementById('sellersModal').classList.remove('active');
+}
+
+// 9. Загрузка и отрисовка витрины товаров
 async function loadProducts() {
   try {
     const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name,is_frozen)&order=created_at.desc`, {
@@ -501,7 +591,6 @@ function filterProducts() {
   const q = document.getElementById('searchInput').value.toLowerCase();
   let list = allProducts;
 
-  // Скрываем товары замороженных продавцов от обычных покупателей (админ их видит)
   if (!isAdmin) {
     list = list.filter(p => !(p.sellers && p.sellers.is_frozen));
   }

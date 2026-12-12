@@ -32,31 +32,61 @@
     <div id="productsGrid" class="products-grid"></div>
   </div>
 
-  <!-- МОДАЛКА 1: РЕГИСТРАЦИЯ ПРИ ПЕРВОМ ВХОДЕ -->
+    <!-- МОДАЛКА 1: РЕГИСТРАЦИЯ И ВХОД ПО ПАРОЛЮ -->
   <div id="regModal" class="modal-overlay">
     <div class="modal">
-      <h2>Регистрация точки</h2>
-      <p class="sub">Заполняется 1 раз. Повторный ввод того же отдела, фамилии или номера с других устройств запрещён.</p>
-      <div id="regError" class="error-msg"></div>
-      <form id="regForm">
-        <div class="form-group">
-          <label>Номер отдела (например: Б-14)</label>
-          <input type="text" id="regDept" required placeholder="Введите номер отдела">
-        </div>
-        <div class="form-group">
-          <label>Номер телефона (WhatsApp / звонки)</label>
-          <input type="tel" id="regPhone" required placeholder="+996 XXX XX XX XX">
-        </div>
-        <div class="form-group">
-          <label>Имя</label>
-          <input type="text" id="regFirstName" required placeholder="Ваше имя">
-        </div>
-        <div class="form-group">
-          <label>Фамилия</label>
-          <input type="text" id="regLastName" required placeholder="Ваша фамилия">
-        </div>
-        <button type="submit" id="regSubmitBtn" class="btn btn-neon full-width">Войти в маркет</button>
-      </form>
+      <div class="auth-tabs">
+        <button type="button" id="tabRegBtn" class="auth-tab active" onclick="switchAuthTab('reg')">Регистрация</button>
+        <button type="button" id="tabLoginBtn" class="auth-tab" onclick="switchAuthTab('login')">Войти в аккаунт</button>
+      </div>
+
+      <!-- ФОРМА РЕГИСТРАЦИИ -->
+      <div id="regSection">
+        <h2>Регистрация точки</h2>
+        <p class="sub">Заполняется 1 раз. Придумайте пароль, чтобы при необходимости зайти с другого телефона.</p>
+        <div id="regError" class="error-msg"></div>
+        <form id="regForm">
+          <div class="form-group">
+            <label>Номер отдела (например: Б-14)</label>
+            <input type="text" id="regDept" required placeholder="Введите номер отдела">
+          </div>
+          <div class="form-group">
+            <label>Номер телефона (WhatsApp / звонки)</label>
+            <input type="tel" id="regPhone" required placeholder="+996 XXX XX XX XX">
+          </div>
+          <div class="form-group">
+            <label>Имя</label>
+            <input type="text" id="regFirstName" required placeholder="Ваше имя">
+          </div>
+          <div class="form-group">
+            <label>Фамилия</label>
+            <input type="text" id="regLastName" required placeholder="Ваша фамилия">
+          </div>
+          <div class="form-group">
+            <label>Придумайте пароль для аккаунта</label>
+            <input type="text" id="regPassword" required minlength="4" placeholder="Минимум 4 символа">
+          </div>
+          <button type="submit" id="regSubmitBtn" class="btn btn-neon full-width">Создать и войти</button>
+        </form>
+      </div>
+
+      <!-- ФОРМА ВХОДА В СУЩЕСТВУЮЩИЙ АККАУНТ -->
+      <div id="loginSection" style="display: none;">
+        <h2>Вход в аккаунт</h2>
+        <p class="sub">Введите номер телефона (или номер отдела) и пароль, который вы указали при регистрации.</p>
+        <div id="loginError" class="error-msg"></div>
+        <form id="loginForm">
+          <div class="form-group">
+            <label>Номер телефона или номер отдела</label>
+            <input type="text" id="loginIdentifier" required placeholder="+996... или Б-14">
+          </div>
+          <div class="form-group">
+            <label>Пароль от аккаунта</label>
+            <input type="password" id="loginPassword" required placeholder="Введите ваш пароль">
+          </div>
+          <button type="submit" id="loginSubmitBtn" class="btn btn-cyan full-width">Войти в свой отдел</button>
+        </form>
+      </div>
     </div>
   </div>
 
