@@ -12,6 +12,8 @@ const HEADERS = {
   'Prefer': 'return=representation'
 };
 
+const MAX_PRODUCTS_PER_SELLER = 15;
+
 let currentSeller = null;
 let allProducts = [];
 let showingMyOnly = false;
@@ -35,7 +37,6 @@ function applyAdminUI() {
   }
 }
 
-// Переключение вкладок "Регистрация" и "Войти в аккаунт"
 function switchAuthTab(tab) {
   const regSec = document.getElementById('regSection');
   const loginSec = document.getElementById('loginSection');
@@ -69,7 +70,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         });
         const freshData = await statusRes.json();
 
-        // Если аккаунт был ОБНУЛЁН админом (записи больше нет в базе) — сбрасываем локальную сессию и просим регистрацию заново
         if (Array.isArray(freshData) && freshData.length === 0) {
           localStorage.removeItem('bereket_seller');
           currentSeller = null;
@@ -111,7 +111,7 @@ function updateHeaderInfo() {
       `Отдел: ${currentSeller.department} | ${currentSeller.first_name} ${currentSeller.last_name}`;
   }
 }
-// 2А. Регистрация новой точки (с паролем)
+// 2А. Регистрация новой точки
 document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('regSubmitBtn');
@@ -180,7 +180,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 2Б. Вход в уже существующий аккаунт по паролю (с другого или того же устройства)
+// 2Б. Вход в существующий аккаунт по паролю
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('loginSubmitBtn');
@@ -227,12 +227,21 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 3. Управление модалками и счётчиком символов
+// 3. Управление модалками и проверка лимита 15 товаров
 function openAddModal() {
   if (!currentSeller && !isAdmin) {
     document.getElementById('regModal').classList.add('active');
     return;
   }
+
+  if (currentSeller) {
+    const myCount = allProducts.filter(p => p.seller_id === currentSeller.id).length;
+    if (myCount >= MAX_PRODUCTS_PER_SELLER) {
+      alert(`⛔ Лимит: 1 аккаунт может выставить максимум ${MAX_PRODUCTS_PER_SELLER} товаров.\n\nЗайдите в «Мои товары» и снимите с продажи проданные девайсы, чтобы освободить место.`);
+      return;
+    }
+  }
+
   document.getElementById('addModal').classList.add('active');
 }
 
@@ -267,16 +276,27 @@ async function uploadDevicePhoto(file) {
   return `${SUPABASE_URL}/storage/v1/object/public/Devices/${fileName}`;
 }
 
-// 4. Публикация нового товара
+// 4. Публикация нового товара (с проверкой лимита 15 товаров в базе)
 document.getElementById('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('addSubmitBtn');
   const errBox = document.getElementById('addError');
   errBox.style.display = 'none';
   btn.disabled = true;
-  btn.textContent = 'Загрузка фото...';
+  btn.textContent = 'Проверка лимита...';
 
   try {
+    if (currentSeller) {
+      const countRes = await safeFetch(`${SUPABASE_URL}/rest/v1/products?seller_id=eq.${currentSeller.id}&select=id`, {
+        headers: HEADERS
+      });
+      const existingProds = await countRes.json();
+      if (Array.isArray(existingProds) && existingProds.length >= MAX_PRODUCTS_PER_SELLER) {
+        throw new Error(`Достигнут лимит (${MAX_PRODUCTS_PER_SELLER} товаров). Удалите старые товары в разделе «Мои товары».`);
+      }
+    }
+
+    btn.textContent = 'Загрузка фото...';
     const file = document.getElementById('prodImage').files[0];
     const title = document.getElementById('prodTitle').value.trim();
     const condition = document.getElementById('prodCondition').value;
@@ -337,7 +357,7 @@ function toggleMyProducts() {
 
   filterProducts();
 }
-// 6. Редактирование товара
+// 6. Редактирование и снятие товара с продажи
 function openEditModal(id) {
   const product = allProducts.find(p => p.id === id);
   if (!product) return;
@@ -382,12 +402,7 @@ document.getElementById('editForm').addEventListener('submit', async (e) => {
     const patchRes = await safeFetch(`${SUPABASE_URL}/rest/v1/products?id=eq.${id}`, {
       method: 'PATCH',
       headers: HEADERS,
-      body: JSON.stringify({
-        title,
-        condition,
-        description,
-        image_url: imageUrl
-      })
+      body: JSON.stringify({ title, condition, description, image_url: imageUrl })
     });
 
     if (!patchRes.ok) {
@@ -406,7 +421,6 @@ document.getElementById('editForm').addEventListener('submit', async (e) => {
   }
 });
 
-// 7. Снятие товара с продажи
 async function deleteProduct(id, title) {
   if (!confirm(`Снять с продажи «${title}»? Товар удалится с витрины.`)) return;
 
@@ -416,17 +430,127 @@ async function deleteProduct(id, title) {
       headers: HEADERS
     });
 
-    if (!delRes.ok) {
-      throw new Error('Ошибка при удалении товара');
-    }
-
+    if (!delRes.ok) throw new Error('Ошибка при удалении товара');
     await loadProducts();
   } catch (err) {
     alert('Ошибка: ' + err.message);
   }
 }
 
-// 8. Список продавцов, заморозка и ОБНУЛЕНИЕ аккаунта (только для админа)
+// 7. Профиль продавца, звёзды (1-5) и отзывы (до 40 символов)
+function selectStar(val) {
+  document.getElementById('reviewRating').value = val;
+  const stars = document.querySelectorAll('#starSelector span');
+  stars.forEach(star => {
+    const starVal = Number(star.getAttribute('data-val'));
+    if (starVal <= val) star.classList.add('active');
+    else star.classList.remove('active');
+  });
+}
+
+async function openSellerProfile(sellerId) {
+  if (!sellerId) return;
+  document.getElementById('profileModal').classList.add('active');
+  document.getElementById('reviewSellerId').value = sellerId;
+  document.getElementById('reviewComment').value = '';
+  updateCounter('reviewComment', 'reviewCharCount');
+  selectStar(5);
+
+  const listBox = document.getElementById('reviewsList');
+  listBox.innerHTML = 'Загрузка профиля и отзывов...';
+
+  try {
+    const sellerRes = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${sellerId}&select=*`, { headers: HEADERS });
+    const sellers = await sellerRes.json();
+    if (sellers && sellers[0]) {
+      const s = sellers[0];
+      document.getElementById('profileName').textContent = `📍 Отдел ${s.department} — ${s.first_name} ${s.last_name}`;
+      document.getElementById('profileContacts').textContent = `Телефон: ${s.phone}`;
+    }
+
+    const revRes = await safeFetch(`${SUPABASE_URL}/rest/v1/reviews?seller_id=eq.${sellerId}&select=*&order=created_at.desc`, { headers: HEADERS });
+    const reviews = await revRes.json();
+
+    if (!Array.isArray(reviews) || reviews.length === 0) {
+      document.getElementById('profileRatingSummary').textContent = '⭐ Нет оценок (0 отзывов)';
+      listBox.innerHTML = '<p style="color: var(--text-muted);">Отзывов пока нет. Напишите первый!</p>';
+      return;
+    }
+
+    const avg = (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1);
+    document.getElementById('profileRatingSummary').textContent = `⭐ ${avg} / 5.0 (${reviews.length} отзывов)`;
+
+    listBox.innerHTML = '';
+    reviews.forEach(r => {
+      const starsStr = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+      const adminDel = isAdmin ? `<button onclick="deleteReview('${r.id}', '${sellerId}')" style="background:none;border:none;color:#ff4d79;cursor:pointer;font-size:0.75rem;margin-left:8px;">[Удалить]</button>` : '';
+      const div = document.createElement('div');
+      div.className = 'review-item';
+      div.innerHTML = `
+        <div class="review-item-top">
+          <span class="review-author">${r.author_name} ${adminDel}</span>
+          <span class="review-stars">${starsStr}</span>
+        </div>
+        <div class="review-text">${r.comment}</div>
+      `;
+      listBox.appendChild(div);
+    });
+  } catch (err) {
+    listBox.innerHTML = `<p style="color:#ff4d4d;">Ошибка загрузки: ${err.message}</p>`;
+  }
+}
+function closeProfileModal() {
+  document.getElementById('profileModal').classList.remove('active');
+}
+
+document.getElementById('reviewForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('reviewSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Отправка...';
+
+  try {
+    const sellerId = document.getElementById('reviewSellerId').value;
+    const rating = Number(document.getElementById('reviewRating').value);
+    const comment = document.getElementById('reviewComment').value.trim().slice(0, 40);
+
+    if (currentSeller && currentSeller.id === sellerId && !isAdmin) {
+      throw new Error('Нельзя оставлять отзыв самому себе');
+    }
+
+    const authorName = currentSeller
+      ? `Отдел ${currentSeller.department} (${currentSeller.first_name})`
+      : (isAdmin ? 'Администратор' : 'Покупатель');
+
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/reviews`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({
+        seller_id: sellerId,
+        author_name: authorName,
+        rating,
+        comment
+      })
+    });
+
+    if (!res.ok) throw new Error('Не удалось сохранить отзыв');
+    await openSellerProfile(sellerId);
+  } catch (err) {
+    alert('⛔ ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Оставить отзыв';
+  }
+});
+
+async function deleteReview(reviewId, sellerId) {
+  if (!isAdmin) return;
+  if (!confirm('Удалить этот отзыв?')) return;
+  await safeFetch(`${SUPABASE_URL}/rest/v1/reviews?id=eq.${reviewId}`, { method: 'DELETE', headers: HEADERS });
+  await openSellerProfile(sellerId);
+}
+
+// 8. Список продавцов, заморозка и обнуление аккаунта (только для админа)
 async function openSellersModal() {
   if (!isAdmin) return;
   document.getElementById('sellersModal').classList.add('active');
@@ -434,9 +558,7 @@ async function openSellersModal() {
   container.innerHTML = 'Загрузка списка...';
 
   try {
-    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&order=created_at.desc`, {
-      headers: HEADERS
-    });
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?select=*&order=created_at.desc`, { headers: HEADERS });
     const sellers = await res.json();
     document.getElementById('sellersCount').textContent = sellers.length;
 
@@ -476,8 +598,7 @@ async function openSellersModal() {
 
 async function toggleFreezeSeller(id, freezeState, dept) {
   if (!isAdmin) return;
-  const actionText = freezeState ? `Заморозить отдел ${dept}?` : `Разморозить отдел ${dept}?`;
-  if (!confirm(actionText)) return;
+  if (!confirm(freezeState ? `Заморозить отдел ${dept}?` : `Разморозить отдел ${dept}?`)) return;
 
   try {
     const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, {
@@ -485,7 +606,6 @@ async function toggleFreezeSeller(id, freezeState, dept) {
       headers: HEADERS,
       body: JSON.stringify({ is_frozen: freezeState })
     });
-
     if (!res.ok) throw new Error('Не удалось изменить статус заморозки');
     await openSellersModal();
     await loadProducts();
@@ -494,21 +614,14 @@ async function toggleFreezeSeller(id, freezeState, dept) {
   }
 }
 
-// Полное обнуление аккаунта: удаляет продавца и его товары, освобождает отдел/телефон/фамилию и сбрасывает вход у пользователя
 async function resetSellerAccount(id, dept, fullName) {
   if (!isAdmin) return;
-  if (!confirm(`ОБНУЛИТЬ аккаунт отдела ${dept} (${fullName})?\n\nВсе его товары удалятся, отдел/телефон/фамилия станут снова свободны, а при следующем заходе у пользователя снова попросит регистрацию.`)) return;
+  if (!confirm(`ОБНУЛИТЬ аккаунт отдела ${dept} (${fullName})?\n\nВсе товары удалятся, отдел/телефон/фамилия станут снова свободны.`)) return;
 
   try {
-    // Удаляем запись продавца (товары удалятся автоматически благодаря ON DELETE CASCADE)
-    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, {
-      method: 'DELETE',
-      headers: HEADERS
-    });
-
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/sellers?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
     if (!res.ok) throw new Error('Не удалось обнулить аккаунт');
 
-    // Если админ обнулил сам свой тестовый аккаунт — сразу сбрасываем его локально
     if (currentSeller && currentSeller.id === id) {
       localStorage.removeItem('bereket_seller');
       currentSeller = null;
@@ -518,7 +631,6 @@ async function resetSellerAccount(id, dept, fullName) {
     } else {
       await openSellersModal();
     }
-
     await loadProducts();
   } catch (err) {
     alert('Ошибка: ' + err.message);
@@ -566,6 +678,10 @@ function renderProducts(list) {
         <button class="btn-delete" onclick="deleteProduct('${item.id}', '${item.title.replace(/'/g, "\\'")}')">🗑️ Снять с продажи</button>
       </div>` : '';
 
+    const profileBtn = item.seller_id
+      ? `<button type="button" class="seller-profile-link" onclick="openSellerProfile('${item.seller_id}')">⭐ Профиль и отзывы</button>`
+      : '';
+
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
@@ -578,6 +694,7 @@ function renderProducts(list) {
           <span class="seller-dept">📍 Отдел: ${s.department || '—'}</span>
           <span>👤 ${s.first_name || ''} ${s.last_name || ''}</span>
           <span>📞 <a href="tel:${s.phone}" class="seller-phone">${s.phone || '—'}</a></span>
+          ${profileBtn}
         </div>
         ${ownerControls}
       </div>
@@ -586,7 +703,6 @@ function renderProducts(list) {
   });
 }
 
-// Живой поиск с учётом вкладки "Мои товары" и статуса заморозки
 function filterProducts() {
   const q = document.getElementById('searchInput').value.toLowerCase();
   let list = allProducts;

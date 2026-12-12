@@ -172,6 +172,45 @@
     </div>
   </div>
 
+    <!-- МОДАЛКА 5: ПРОФИЛЬ ПРОДАВЦА И ОТЗЫВЫ -->
+  <div id="profileModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeProfileModal()">&times;</button>
+      <div id="profileHeader" class="profile-header">
+        <h2 id="profileName">Отдел —</h2>
+        <p id="profileContacts" class="sub"></p>
+        <div id="profileRatingSummary" class="rating-summary">⭐ 0.0 (0 отзывов)</div>
+      </div>
+
+      <!-- ФОРМА ДОБАВЛЕНИЯ ОТЗЫВА -->
+      <form id="reviewForm" class="review-form">
+        <input type="hidden" id="reviewSellerId">
+        <div class="form-group">
+          <label>Ваша оценка (от 1 до 5 звёзд)</label>
+          <div class="star-selector" id="starSelector">
+            <span data-val="1" onclick="selectStar(1)">★</span>
+            <span data-val="2" onclick="selectStar(2)">★</span>
+            <span data-val="3" onclick="selectStar(3)">★</span>
+            <span data-val="4" onclick="selectStar(4)">★</span>
+            <span data-val="5" onclick="selectStar(5)" class="active">★</span>
+          </div>
+          <input type="hidden" id="reviewRating" value="5">
+        </div>
+        <div class="form-group">
+          <label>Отзыв (макс. 40 символов)</label>
+          <input type="text" id="reviewComment" maxlength="40" required placeholder="Отличный продавец, всё чётко!" oninput="updateCounter('reviewComment', 'reviewCharCount')">
+          <div class="char-counter"><span id="reviewCharCount">0</span> / 40</div>
+        </div>
+        <button type="submit" id="reviewSubmitBtn" class="btn btn-cyan full-width">Оставить отзыв</button>
+      </form>
+
+      <!-- СПИСОК ОТЗЫВОВ -->
+      <h3 style="margin: 18px 0 10px; font-size: 1rem; color: var(--neon-cyan);">Отзывы о продавце:</h3>
+      <div id="reviewsList" class="reviews-list">Загрузка отзывов...</div>
+    </div>
+  </div>
+
+
     <!-- ЭКРАН ЗАМОРОЗКИ ПОЛЬЗОВАТЕЛЯ -->
   <div id="frozenScreen" class="frozen-overlay" style="display: none;">
     <div class="frozen-box">

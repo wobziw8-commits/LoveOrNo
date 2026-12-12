@@ -642,3 +642,103 @@ html, body {
   color: #000;
   box-shadow: 0 0 12px rgba(255, 153, 0, 0.6);
 }
+
+/* ==========================================
+   ПРОФИЛЬ ПРОДАВЦА, ЗВЁЗДЫ И ОТЗЫВЫ
+   ========================================== */
+.seller-profile-link {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(157, 0, 255, 0.2);
+  border: 1px solid var(--neon-purple);
+  color: #e0aaff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+  text-align: center;
+  width: 100%;
+}
+
+.seller-profile-link:hover {
+  background: var(--neon-purple);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(157, 0, 255, 0.6);
+}
+
+.profile-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 12px;
+  margin-bottom: 15px;
+}
+
+.rating-summary {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(255, 215, 0, 0.15);
+  border: 1px solid #ffd700;
+  color: #ffd700;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.star-selector {
+  display: flex;
+  gap: 8px;
+  font-size: 2rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.star-selector span {
+  color: #334155;
+  transition: 0.15s;
+}
+
+.star-selector span.active,
+.star-selector span:hover {
+  color: #ffd700;
+  text-shadow: 0 0 12px rgba(255, 215, 0, 0.8);
+}
+
+.reviews-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.review-item {
+  background: #09090f;
+  border: 1px solid rgba(0, 243, 255, 0.25);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.review-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.review-stars {
+  color: #ffd700;
+  letter-spacing: 1px;
+}
+
+.review-author {
+  color: var(--neon-cyan);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.review-text {
+  color: #e2e8f0;
+}
