@@ -8,14 +8,23 @@
 </head>
 <body>
 
-  <!-- ШАПКА (УДАЛИТЕ ondblclick="activateAdminMode()" ПОСЛЕ АКТИВАЦИИ АДМИНКИ НА СВОИХ УСТРОЙСТВАХ) -->
+  <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ О НОВЫХ ТОВАРАХ -->
+  <div id="newAlertToast" class="toast-banner" style="display: none;" onclick="applyNewArrivals()">
+    🔔 Появились новые девайсы в подвале! Нажмите, чтобы обновить витрину
+  </div>
+
+  <!-- ШАПКА -->
   <header>
     <div class="logo">
       ⚡ BEREKET GRAND // ПОДВАЛ <span id="adminBadge" class="admin-tag" style="display: none;">ADMIN</span>
     </div>
     <div class="user-badge">
       <span id="headerSellerInfo">Загрузка...</span>
+      <button id="adminReportsBtn" class="btn btn-danger" style="display: none;" onclick="openReportsModal()">🚩 Жалобы <span id="reportsCountBadge"></span></button>
+      <button id="adminStatsBtn" class="btn btn-admin" style="display: none;" onclick="openStatsModal()">📊 Статистика</button>
       <button id="adminSellersBtn" class="btn btn-admin" style="display: none;" onclick="openSellersModal()">👑 Продавцы</button>
+      <button id="topSellersBtn" class="btn btn-cyan" onclick="openTopSellersModal()">🏆 Топ точек</button>
+      <button id="favProductsBtn" class="btn btn-cyan" onclick="toggleFavProducts()">❤️ Избранное</button>
       <button id="myProductsBtn" class="btn btn-cyan" onclick="toggleMyProducts()">📦 Мои товары</button>
       <button class="btn btn-neon" onclick="openAddModal()">+ Выставить девайс</button>
     </div>
@@ -24,15 +33,25 @@
   <!-- ОСНОВНОЙ КОНТЕНТ -->
   <div class="container">
     <div id="viewModeBanner" class="view-banner" style="display: none;">
-      <span>📂 Показаны только ваши товары (можно редактировать или снять с продажи)</span>
-      <button class="btn btn-cyan btn-sm" onclick="toggleMyProducts()">← Вернуться ко всем товарам</button>
+      <span id="viewModeText">📂 Фильтр активен</span>
+      <button class="btn btn-cyan btn-sm" onclick="resetAllViewModes()">← Показать все товары</button>
+    </div>
+
+    <!-- КАТЕГОРИИ ТОВАРОВ -->
+    <div class="categories-bar" id="categoriesBar">
+      <button class="cat-chip active" onclick="selectCategory('Все', this)">🌐 Все</button>
+      <button class="cat-chip" onclick="selectCategory('Смартфоны', this)">📱 Смартфоны</button>
+      <button class="cat-chip" onclick="selectCategory('Аксессуары', this)">🎧 Аксессуары</button>
+      <button class="cat-chip" onclick="selectCategory('Ноутбуки и ПК', this)">💻 Ноутбуки и ПК</button>
+      <button class="cat-chip" onclick="selectCategory('Запчасти', this)">🔧 Запчасти</button>
+      <button class="cat-chip" onclick="selectCategory('Другое', this)">📦 Другое</button>
     </div>
 
     <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Поиск по названию девайса или номеру отдела..." oninput="filterProducts()">
     <div id="productsGrid" class="products-grid"></div>
   </div>
 
-    <!-- МОДАЛКА 1: РЕГИСТРАЦИЯ И ВХОД ПО ПАРОЛЮ -->
+  <!-- МОДАЛКА 1: РЕГИСТРАЦИЯ И ВХОД ПО ПАРОЛЮ -->
   <div id="regModal" class="modal-overlay">
     <div class="modal">
       <div class="auth-tabs">
@@ -40,7 +59,6 @@
         <button type="button" id="tabLoginBtn" class="auth-tab" onclick="switchAuthTab('login')">Войти в аккаунт</button>
       </div>
 
-      <!-- ФОРМА РЕГИСТРАЦИИ -->
       <div id="regSection">
         <h2>Регистрация точки</h2>
         <p class="sub">Заполняется 1 раз. Придумайте пароль, чтобы при необходимости зайти с другого телефона.</p>
@@ -70,10 +88,9 @@
         </form>
       </div>
 
-      <!-- ФОРМА ВХОДА В СУЩЕСТВУЮЩИЙ АККАУНТ -->
       <div id="loginSection" style="display: none;">
         <h2>Вход в аккаунт</h2>
-        <p class="sub">Введите номер телефона (или номер отдела) и пароль, который вы указали при регистрации.</p>
+        <p class="sub">Введите номер телефона (или номер отдела) и пароль от аккаунта.</p>
         <div id="loginError" class="error-msg"></div>
         <form id="loginForm">
           <div class="form-group">
@@ -89,7 +106,6 @@
       </div>
     </div>
   </div>
-
   <!-- МОДАЛКА 2: ДОБАВЛЕНИЕ ТОВАРА -->
   <div id="addModal" class="modal-overlay">
     <div class="modal">
@@ -101,6 +117,16 @@
         <div class="form-group">
           <label>Фото девайса</label>
           <input type="file" id="prodImage" accept="image/*" required>
+        </div>
+        <div class="form-group">
+          <label>Категория</label>
+          <select id="prodCategory" required>
+            <option value="Смартфоны">📱 Смартфоны</option>
+            <option value="Аксессуары">🎧 Аксессуары</option>
+            <option value="Ноутбуки и ПК">💻 Ноутбуки и ПК</option>
+            <option value="Запчасти">🔧 Запчасти</option>
+            <option value="Другое">📦 Другое</option>
+          </select>
         </div>
         <div class="form-group">
           <label>Название девайса</label>
@@ -140,6 +166,16 @@
           <input type="file" id="editProdImage" accept="image/*">
         </div>
         <div class="form-group">
+          <label>Категория</label>
+          <select id="editProdCategory" required>
+            <option value="Смартфоны">📱 Смартфоны</option>
+            <option value="Аксессуары">🎧 Аксессуары</option>
+            <option value="Ноутбуки и ПК">💻 Ноутбуки и ПК</option>
+            <option value="Запчасти">🔧 Запчасти</option>
+            <option value="Другое">📦 Другое</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label>Название девайса</label>
           <input type="text" id="editProdTitle" required>
         </div>
@@ -162,7 +198,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛКА 4: СПИСОК ЗАРЕГИСТРИРОВАННЫХ ЛЮДЕЙ (ТОЛЬКО ДЛЯ АДМИНА) -->
+  <!-- МОДАЛКА 4: СПИСОК ПРОДАВЦОВ (АДМИН) -->
   <div id="sellersModal" class="modal-overlay">
     <div class="modal modal-wide">
       <button class="close-btn" onclick="closeSellersModal()">&times;</button>
@@ -172,7 +208,7 @@
     </div>
   </div>
 
-    <!-- МОДАЛКА 5: ПРОФИЛЬ ПРОДАВЦА И ОТЗЫВЫ -->
+  <!-- МОДАЛКА 5: ПРОФИЛЬ ПРОДАВЦА И ОТЗЫВЫ -->
   <div id="profileModal" class="modal-overlay">
     <div class="modal modal-wide">
       <button class="close-btn" onclick="closeProfileModal()">&times;</button>
@@ -182,7 +218,6 @@
         <div id="profileRatingSummary" class="rating-summary">⭐ 0.0 (0 отзывов)</div>
       </div>
 
-      <!-- ФОРМА ДОБАВЛЕНИЯ ОТЗЫВА -->
       <form id="reviewForm" class="review-form">
         <input type="hidden" id="reviewSellerId">
         <div class="form-group">
@@ -204,14 +239,42 @@
         <button type="submit" id="reviewSubmitBtn" class="btn btn-cyan full-width">Оставить отзыв</button>
       </form>
 
-      <!-- СПИСОК ОТЗЫВОВ -->
       <h3 style="margin: 18px 0 10px; font-size: 1rem; color: var(--neon-cyan);">Отзывы о продавце:</h3>
       <div id="reviewsList" class="reviews-list">Загрузка отзывов...</div>
     </div>
   </div>
 
+  <!-- МОДАЛКА 6: ТОП РЕЙТИНГ ПРОДАВЦОВ -->
+  <div id="topSellersModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeTopSellersModal()">&times;</button>
+      <h2>🏆 Рейтинг лучших точек подвала</h2>
+      <p class="sub">Сортировка по оценкам покупателей и проверенным отделам</p>
+      <div id="topSellersList" class="sellers-list">Загрузка рейтинга...</div>
+    </div>
+  </div>
 
-    <!-- ЭКРАН ЗАМОРОЗКИ ПОЛЬЗОВАТЕЛЯ -->
+  <!-- МОДАЛКА 7: СТАТИСТИКА (АДМИН) -->
+  <div id="statsModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeStatsModal()">&times;</button>
+      <h2>📊 Статистика Берекет Гранд</h2>
+      <p class="sub">Просмотры объявлений, популярные девайсы и активность</p>
+      <div id="statsContent">Загрузка...</div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА 8: ЖАЛОБЫ НА ОБЪЯВЛЕНИЯ (АДМИН) -->
+  <div id="reportsModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeReportsModal()">&times;</button>
+      <h2>🚩 Жалобы на подозрительные объявления</h2>
+      <p class="sub">Проверьте товары, на которые пожаловались покупатели</p>
+      <div id="reportsList" class="sellers-list">Загрузка жалоб...</div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН ЗАМОРОЗКИ ПОЛЬЗОВАТЕЛЯ -->
   <div id="frozenScreen" class="frozen-overlay" style="display: none;">
     <div class="frozen-box">
       <div class="frozen-icon">❄️</div>
