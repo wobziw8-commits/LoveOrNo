@@ -696,3 +696,22 @@ header {
   .user-badge .btn { flex: 1 1 auto; text-align: center; }
   .products-grid { grid-template-columns: 1fr; }
 }
+
+/* Поле ввода для Тех.Помощи */
+.form-group textarea {
+  width: 100%;
+  padding: 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #09090f;
+  color: #fff;
+  font-size: 0.95rem;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+}
+
+.form-group textarea:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+}

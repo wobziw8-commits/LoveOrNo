@@ -20,13 +20,16 @@
     </div>
     <div class="user-badge">
       <span id="headerSellerInfo">Загрузка...</span>
+      <button id="adminSupportBtn" class="btn btn-admin" style="display: none;" onclick="openAdminSupportModal()">📩 Обращения <span id="supportCountBadge"></span></button>
       <button id="adminReportsBtn" class="btn btn-danger" style="display: none;" onclick="openReportsModal()">🚩 Жалобы <span id="reportsCountBadge"></span></button>
       <button id="adminStatsBtn" class="btn btn-admin" style="display: none;" onclick="openStatsModal()">📊 Статистика</button>
       <button id="adminSellersBtn" class="btn btn-admin" style="display: none;" onclick="openSellersModal()">👑 Продавцы</button>
       <button id="topSellersBtn" class="btn btn-cyan" onclick="openTopSellersModal()">🏆 Топ точек</button>
       <button id="favProductsBtn" class="btn btn-cyan" onclick="toggleFavProducts()">❤️ Избранное</button>
       <button id="myProductsBtn" class="btn btn-cyan" onclick="toggleMyProducts()">📦 Мои товары</button>
+      <button class="btn btn-cyan" onclick="openSupportModal()">🛠️ Тех.Помощь</button>
       <button class="btn btn-neon" onclick="openAddModal()">+ Выставить девайс</button>
+      <button id="logoutBtn" class="btn btn-danger" style="display: none;" onclick="logoutAccount()">🚪 Выйти</button>
     </div>
   </header>
 
@@ -271,6 +274,33 @@
       <h2>🚩 Жалобы на подозрительные объявления</h2>
       <p class="sub">Проверьте товары, на которые пожаловались покупатели</p>
       <div id="reportsList" class="sellers-list">Загрузка жалоб...</div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА 9: ТЕХ.ПОМОЩЬ (ДО 100 СИМВОЛОВ) -->
+  <div id="supportModal" class="modal-overlay">
+    <div class="modal">
+      <button class="close-btn" onclick="closeSupportModal()">&times;</button>
+      <h2>🛠️ Тех.Помощь и идеи</h2>
+      <p class="sub">Напишите, чего не хватает сайту или что вам не нравится (до 100 символов)</p>
+      <form id="supportForm">
+        <div class="form-group">
+          <label>Ваше сообщение</label>
+          <textarea id="supportMessage" rows="3" maxlength="100" required placeholder="Например: добавьте фильтр по цене или тёмную тему..." oninput="updateCounter('supportMessage', 'supportCharCount')"></textarea>
+          <div class="char-counter"><span id="supportCharCount">0</span> / 100</div>
+        </div>
+        <button type="submit" id="supportSubmitBtn" class="btn btn-neon full-width">Отправить</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА 10: СПИСОК ОБРАЩЕНИЙ В ТЕХ.ПОМОЩЬ (АДМИН) -->
+  <div id="adminSupportModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <button class="close-btn" onclick="closeAdminSupportModal()">&times;</button>
+      <h2>📩 Обращения в Тех.Помощь</h2>
+      <p class="sub">Предложения и замечания пользователей маркета</p>
+      <div id="adminSupportList" class="sellers-list">Загрузка...</div>
     </div>
   </div>
 

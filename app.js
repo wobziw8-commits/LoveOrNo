@@ -40,7 +40,9 @@ function applyAdminUI() {
     document.getElementById('adminSellersBtn').style.display = 'inline-block';
     document.getElementById('adminStatsBtn').style.display = 'inline-block';
     document.getElementById('adminReportsBtn').style.display = 'inline-block';
+    document.getElementById('adminSupportBtn').style.display = 'inline-block';
     loadReportsBadge();
+    loadSupportBadge();
   }
 }
 
@@ -79,7 +81,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (Array.isArray(freshData) && freshData.length === 0) {
           localStorage.removeItem('bereket_seller');
           currentSeller = null;
-          document.getElementById('headerSellerInfo').textContent = 'Аккаунт обнулён';
+          updateHeaderInfo();
           document.getElementById('regModal').classList.add('active');
           await loadProducts();
           startNewProductsWatcher();
@@ -109,16 +111,22 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  updateHeaderInfo();
   document.getElementById('regModal').classList.add('active');
   await loadProducts();
   startNewProductsWatcher();
 });
 
 function updateHeaderInfo() {
+  const logoutBtn = document.getElementById('logoutBtn');
   if (currentSeller) {
     const vTag = currentSeller.is_verified ? ' ✔️' : '';
     document.getElementById('headerSellerInfo').textContent =
       `Отдел: ${currentSeller.department}${vTag} | ${currentSeller.first_name} ${currentSeller.last_name}`;
+    if (logoutBtn) logoutBtn.style.display = 'inline-block';
+  } else {
+    document.getElementById('headerSellerInfo').textContent = 'Гость (не выполнен вход)';
+    if (logoutBtn) logoutBtn.style.display = 'none';
   }
 }
 
@@ -212,6 +220,7 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   } catch (err) {
     errBox.textContent = 'Ошибка: ' + err.message;
     errBox.style.display = 'block';
+  } finally {
     btn.disabled = false;
     btn.textContent = 'Создать и войти';
   }
@@ -638,7 +647,6 @@ async function deleteReview(reviewId, sellerId) {
   await safeFetch(`${SUPABASE_URL}/rest/v1/reviews?id=eq.${reviewId}`, { method: 'DELETE', headers: HEADERS });
   await openSellerProfile(sellerId);
 }
-// 8. Топ рейтинг продавцов
 async function openTopSellersModal() {
   document.getElementById('topSellersModal').classList.add('active');
   const container = document.getElementById('topSellersList');
@@ -689,7 +697,6 @@ function closeTopSellersModal() {
   document.getElementById('topSellersModal').classList.remove('active');
 }
 
-// 9. Админка: Продавцы (галочка Проверен, Заморозка, Обнуление)
 async function openSellersModal() {
   if (!isAdmin) return;
   document.getElementById('sellersModal').classList.add('active');
@@ -788,7 +795,7 @@ async function resetSellerAccount(id, dept, fullName) {
     if (currentSeller && currentSeller.id === id) {
       localStorage.removeItem('bereket_seller');
       currentSeller = null;
-      document.getElementById('headerSellerInfo').textContent = 'Аккаунт обнулён';
+      updateHeaderInfo();
       closeSellersModal();
       document.getElementById('regModal').classList.add('active');
     } else {
@@ -804,7 +811,6 @@ function closeSellersModal() {
   document.getElementById('sellersModal').classList.remove('active');
 }
 
-// 10. Админка: Статистика
 async function openStatsModal() {
   if (!isAdmin) return;
   document.getElementById('statsModal').classList.add('active');
@@ -848,7 +854,7 @@ async function openStatsModal() {
 function closeStatsModal() {
   document.getElementById('statsModal').classList.remove('active');
 }
-// 11. Жалобы на объявления
+
 async function reportProduct(productId, title) {
   const reason = prompt(`Пожаловаться на объявление «${title}».\nУкажите причину (например: фейк, неприемлемое фото, мошенник):`);
   if (!reason || !reason.trim()) return;
@@ -876,7 +882,6 @@ async function loadReportsBadge() {
     badge.textContent = Array.isArray(list) && list.length > 0 ? `(${list.length})` : '';
   } catch (_) {}
 }
-
 async function openReportsModal() {
   if (!isAdmin) return;
   document.getElementById('reportsModal').classList.add('active');
@@ -927,7 +932,119 @@ function closeReportsModal() {
   document.getElementById('reportsModal').classList.remove('active');
 }
 
-// 12. Загрузка и отрисовка витрины товаров
+function logoutAccount() {
+  if (!confirm('Выйти из аккаунта? Ваши товары и данные сохранятся, вы сможете войти обратно по паролю.')) return;
+
+  localStorage.removeItem('bereket_seller');
+  currentSeller = null;
+  showingMyOnly = false;
+  updateViewModeUI();
+  updateHeaderInfo();
+
+  document.getElementById('regForm').reset();
+  document.getElementById('loginForm').reset();
+  switchAuthTab('reg');
+  document.getElementById('regModal').classList.add('active');
+  filterProducts();
+}
+
+function openSupportModal() {
+  document.getElementById('supportMessage').value = '';
+  updateCounter('supportMessage', 'supportCharCount');
+  document.getElementById('supportModal').classList.add('active');
+}
+
+function closeSupportModal() {
+  document.getElementById('supportModal').classList.remove('active');
+}
+
+document.getElementById('supportForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('supportSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Отправка...';
+
+  try {
+    const message = document.getElementById('supportMessage').value.trim().slice(0, 100);
+    if (!message) return;
+
+    const senderInfo = currentSeller
+      ? `Отдел ${currentSeller.department} (${currentSeller.first_name} ${currentSeller.last_name}, ${currentSeller.phone})`
+      : (isAdmin ? 'Администратор' : 'Незарегистрированный пользователь');
+
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/support_messages`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ sender_info: senderInfo, message })
+    });
+
+    if (!res.ok) throw new Error('Не удалось отправить сообщение');
+
+    closeSupportModal();
+    alert('✅ Спасибо! Ваше сообщение отправлено в Тех.Помощь.');
+    if (isAdmin) loadSupportBadge();
+  } catch (err) {
+    alert('Ошибка: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Отправить';
+  }
+});
+async function loadSupportBadge() {
+  try {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/support_messages?select=id`, { headers: HEADERS });
+    const list = await res.json();
+    const badge = document.getElementById('supportCountBadge');
+    if (badge) badge.textContent = Array.isArray(list) && list.length > 0 ? `(${list.length})` : '';
+  } catch (_) {}
+}
+
+async function openAdminSupportModal() {
+  if (!isAdmin) return;
+  document.getElementById('adminSupportModal').classList.add('active');
+  const container = document.getElementById('adminSupportList');
+  container.innerHTML = 'Загрузка обращений...';
+
+  try {
+    const res = await safeFetch(`${SUPABASE_URL}/rest/v1/support_messages?select=*&order=created_at.desc`, {
+      headers: HEADERS
+    });
+    const list = await res.json();
+
+    if (!Array.isArray(list) || list.length === 0) {
+      container.innerHTML = '<p style="color: var(--text-muted);">Новых обращений нет.</p>';
+      return;
+    }
+
+    container.innerHTML = '';
+    list.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'seller-row';
+      row.innerHTML = `
+        <div class="seller-row-info">
+          <strong style="color: var(--neon-cyan);">👤 ${item.sender_info}</strong><br>
+          <span style="color: #fff;">💬 ${item.message}</span>
+        </div>
+        <button class="btn-delete" style="flex: 0 0 auto; padding: 6px 12px;" onclick="deleteSupportMessage('${item.id}')">Удалить</button>
+      `;
+      container.appendChild(row);
+    });
+  } catch (err) {
+    container.innerHTML = `<p style="color: #ff4d4d;">Ошибка загрузки: ${err.message}</p>`;
+  }
+}
+
+async function deleteSupportMessage(id) {
+  if (!isAdmin) return;
+  await safeFetch(`${SUPABASE_URL}/rest/v1/support_messages?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+  loadSupportBadge();
+  openAdminSupportModal();
+}
+
+function closeAdminSupportModal() {
+  document.getElementById('adminSupportModal').classList.remove('active');
+}
+
 async function loadProducts() {
   try {
     const res = await safeFetch(`${SUPABASE_URL}/rest/v1/products?select=*,sellers(department,phone,first_name,last_name,is_frozen,is_verified)&order=created_at.desc`, {
@@ -958,6 +1075,7 @@ function renderProducts(list) {
     const isFav = favoriteIds.includes(item.id);
     const vBadge = s.is_verified ? '<span class="verified-badge">✔️ Проверен</span>' : '';
     const cleanPhone = (s.phone || '').replace(/[^0-9]/g, '');
+    const waLink = 'https://wa.me' + cleanPhone;
 
     const ownerControls = canManage ? `
       <div class="owner-actions">
@@ -991,7 +1109,7 @@ function renderProducts(list) {
           <span>👤 ${s.first_name || ''} ${s.last_name || ''}</span>
           <span>📞 <a href="tel:${s.phone}" class="seller-phone" onclick="registerProductView('${item.id}')">${s.phone || '—'}</a></span>
           <div class="contact-actions-row">
-            ${cleanPhone ? `<a href="https://wa.me{cleanPhone}" target="_blank" class="btn-wa-mini" onclick="registerProductView('${item.id}')">💬 WhatsApp</a>` : ''}
+            ${cleanPhone ? `<a href="${waLink}" target="_blank" class="btn-wa-mini" onclick="registerProductView('${item.id}')">💬 WhatsApp</a>` : ''}
             <button type="button" class="btn-report-mini" onclick="reportProduct('${item.id}', '${item.title.replace(/'/g, "\\'")}')">🚩 Жалоба</button>
           </div>
           ${profileBtn}
